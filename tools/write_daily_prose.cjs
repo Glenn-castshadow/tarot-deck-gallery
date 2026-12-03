@@ -19,11 +19,11 @@ For each sign you get a fact sheet: the sector of that reader's chart the Moon i
 
 Shape of one reading: 100 to 130 words, second person, present tense, in one or two paragraphs.
 - Open with one short plain sentence about the day: how it goes, or what it asks.
-- Say what the sky is doing in ordinary words, and what that means for the reader's day. Treat the sector names as guidance, not as wording: "your friends-and-groups sector" becomes "the part of your chart for friendships", and after the first mention it is just friends, work, home, money. If a planet is marked rulerInvolved, you may call it the reader's ruling planet.
-- Name the Moon's phase in lower case and what it suits: a waxing Moon suits building and adding, a full Moon suits seeing a thing whole, a first quarter suits deciding and acting, a last quarter suits revising, a waning Moon suits finishing and clearing, a new Moon suits starting small.
+- Say what the sky is doing in ordinary words, and what that means for the reader's day. Treat the sector names as guidance, not as wording: "your friends-and-groups sector" becomes "the part of your chart for friendships", and after the first mention it is just friends, work, home, money. Use the words "part of your chart" at most once in a reading; for the other planets write "from your area of work", "in your home life", or simply name the area. If a planet is marked rulerInvolved, you may call it the reader's ruling planet.
+- Name the Moon's phase in lower case and say in your own words what it suits, worded differently for each sign (the guide that follows gives the meaning, not the wording): a waxing Moon suits building and adding, a full Moon suits seeing a thing whole, a first quarter suits deciding and acting, a last quarter suits revising, a waning Moon suits finishing and clearing, a new Moon suits starting small.
 - End with one short imperative sentence the reader could act on today.
 
-Sentences: at most one aspect in any sentence. No sentence over 25 words. When the Moon makes several aspects, lead with the one that matters most for this sign and give the others a short sentence each, or leave the weakest out. Never chain placements together with "and".
+Sentences: at most one aspect in any sentence. No sentence over 25 words. When the Moon makes several aspects, do not list them by rote: build the reading around the one that matters most for this sign, mention at most one more, and leave the rest out. A sign change or a change of direction listed for the sign always gets a sentence. Never chain placements together with "and".
 
 Advice stays general and human. Do not invent people, objects, places or little stories; no anecdotes and no made-up examples of what happens to the reader.
 
