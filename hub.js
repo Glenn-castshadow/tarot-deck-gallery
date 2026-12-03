@@ -1,4 +1,4 @@
-/* The hub: the "today" strip and the category cards. Reads the shared birth profile for a
+/* The hub: today's horoscope, the "today" strip and the category cards. Reads the shared birth profile for a
    Sun sign when one is stored, and nothing else -- the hub loads no room module. */
 (() => {
   'use strict';
@@ -26,28 +26,59 @@
     const index = Number(IshtarStorage.getItem(signKey) ?? -1);
     return Number.isInteger(index) && index >= 0 && index < 12 ? zodiacSigns[index] : null;
   }
-  const horoscopeLink = sign => `<a href="/sky/?sign=${sign.name.toLowerCase()}#daily-horoscope">Today's ${sign.name} horoscope ↗</a>`;
   function sunSign(state) {
     if (!state) return null;
     if (state.natal?.status === 'ready') return zodiacSigns[state.natal.points[0].index];
     const parts = birthdayParts(state.profile?.birthday);
     return parts ? zodiacFor(parts) : null;
   }
+
+  // Today's horoscope, read on the hub itself. The text is the day's file the sky page also uses
+  // (docs/DAILY-HOROSCOPE.md); undefined while it loads, null when there is none.
+  const horoscope = document.querySelector('#hub-horoscope');
+  const esc = value => String(value).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  let readings;
+  if (horoscope) {
+    const now = new Date(), pad = n => String(n).padStart(2, '0');
+    const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    horoscope.innerHTML = `<p class="section-kicker">Your daily horoscope · ${esc(new Intl.DateTimeFormat(undefined, {weekday: 'long', month: 'long', day: 'numeric'}).format(now))}</p>
+      <div class="hub-horoscope-head"><h2 id="hub-horoscope-title"></h2><label class="sr-only" for="hub-sign">Your Sun sign</label><select id="hub-sign"><option value="">Choose your sign</option>${zodiacSigns.map((z, i) => `<option value="${i}">${z.symbol} ${z.name}</option>`).join('')}</select></div>
+      <div class="hub-horoscope-reading" aria-live="polite"></div>
+      <p class="hub-horoscope-links"><a data-hub-sky href="/sky/#daily-horoscope">More on today's sky →</a><a href="/charts/#birthday-room">Your birth chart →</a></p>`;
+    horoscope.addEventListener('change', event => {
+      if (event.target.id !== 'hub-sign') return;
+      if (event.target.value === '') IshtarStorage.removeItem(signKey); else IshtarStorage.setItem(signKey, event.target.value);
+      renderHoroscope();
+    });
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const abort = setTimeout(() => controller && controller.abort(), 2000);
+    fetch(`/sky/daily/${day}.json`, controller ? {signal: controller.signal} : undefined)
+      .then(res => res.ok ? res.json() : null)
+      .then(json => { readings = json && json.day === day && json.signs && typeof json.signs === 'object' ? json.signs : null; })
+      .catch(() => { readings = null; })
+      .then(() => { clearTimeout(abort); renderHoroscope(); });
+  }
+  // A sign picked here or on the sky page wins over the birth profile, as it does on the sky page.
+  function renderHoroscope() {
+    if (!horoscope) return;
+    const sign = pickedSign() || sunSign(latest);
+    const key = sign ? sign.name.toLowerCase() : '';
+    const text = sign && readings && typeof readings[key] === 'string' ? readings[key].trim() : '';
+    horoscope.querySelector('#hub-horoscope-title').textContent = sign ? `${sign.symbol} ${sign.name}` : 'Choose your sign';
+    horoscope.querySelector('#hub-sign').value = sign ? String(zodiacSigns.indexOf(sign)) : '';
+    horoscope.querySelector('[data-hub-sky]').href = sign ? `/sky/?sign=${key}#daily-horoscope` : '/sky/#daily-horoscope';
+    horoscope.querySelector('.hub-horoscope-reading').innerHTML = text ? text.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('')
+      : sign && readings === undefined ? ''
+      : `<p class="hub-horoscope-note">${sign ? 'Today’s reading is on the sky page.' : 'Pick your sign to read today’s horoscope. No birth details needed.'}</p>`;
+  }
+
   function render(state) {
     latest = state;
     const moon = moonNow();
-    const sign = sunSign(state), picked = sign ? null : pickedSign();
     today.innerHTML = `${moon ? `<p class="hub-today-item"><span class="section-kicker">The Moon tonight</span><strong>${moon}</strong><small>Calculated in your browser. <a href="/sky/#sky-calendar">Today's sky ↗</a></small></p>` : ''}
-      ${sign ? `<p class="hub-today-item"><span class="section-kicker">Your Sun sign</span><strong>${sign.symbol} ${sign.name}</strong><small>${sign.mantra}. ${horoscopeLink(sign)} · <a href="/charts/#birthday-room">Your birth chart ↗</a></small></p>`
-        : `<p class="hub-today-item"><span class="section-kicker">Your Sun sign</span><strong><label class="sr-only" for="hub-sign">Your Sun sign</label><select id="hub-sign"><option value="">Choose your sign</option>${zodiacSigns.map((z, i) => `<option value="${i}"${z === picked ? ' selected' : ''}>${z.symbol} ${z.name}</option>`).join('')}</select></strong><small>${picked ? horoscopeLink(picked) : 'No birth details needed.'} · <a href="/charts/#birthday-room">Start your birth chart ↗</a></small></p>`}
       <p class="hub-today-item"><span class="section-kicker">Today's card</span><strong>One card, once a day</strong><small>The same card until tomorrow. <a href="/tarot/#tarot-readings">Draw today's card ↗</a></small></p>
       <p class="hub-today-item"><span class="section-kicker">Today's crystal</span><strong>One stone for everyone</strong><small>A new stone at midnight. <a href="/crystals/#crystal-day">See today's crystal ↗</a></small></p>`;
+    renderHoroscope();
   }
-  today.addEventListener('change', event => {
-    if (event.target.id !== 'hub-sign') return;
-    if (event.target.value === '') IshtarStorage.removeItem(signKey); else IshtarStorage.setItem(signKey, event.target.value);
-    render(latest);
-    today.querySelector('#hub-sign')?.focus();
-  });
   BirthProfile.subscribe(render);
 })();
