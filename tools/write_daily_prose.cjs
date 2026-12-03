@@ -149,16 +149,31 @@ async function complete(endpoint, model, messages, overrides = {}) {
 // One headless Claude Code call on the subscription login. Everything with spaces or quotes
 // travels by file or stdin, never on the command line, because the npm shim needs a shell on
 // Windows. cwd is the temp folder so no project CLAUDE.md is read.
-function askClaude(model, system, prompt) {
+function askClaude(model, system, prompt, timeoutMs = 600000) {
   return new Promise((resolve, reject) => {
     const file = path.join(os.tmpdir(), `ishtar-daily-brief-${process.pid}.txt`);
     fs.writeFileSync(file, system);
-    const done = (fn, value) => { try { fs.rmSync(file, {force: true}); } catch {} fn(value); };
     const child = spawn('claude', ['-p', '--model', model, '--output-format', 'json', '--no-session-persistence', '--system-prompt-file', `"${file}"`],
-      {cwd: os.tmpdir(), shell: true, timeout: 600000, windowsHide: true});
-    let out = '', err = '';
+      {cwd: os.tmpdir(), shell: true, windowsHide: true});
+    let settled = false, out = '', err = '';
+    const done = (fn, value) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      try { fs.rmSync(file, {force: true}); } catch {}
+      fn(value);
+    };
+    // spawn's own timeout would kill only the shell: the CLI under it keeps the pipes open and
+    // the promise never settles. Kill the whole tree and settle from this timer instead.
+    const timer = setTimeout(() => {
+      try {
+        if (process.platform === 'win32') execFileSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], {stdio: 'ignore'});
+        else child.kill('SIGKILL');
+      } catch {}
+      done(reject, new Error(`claude timed out after ${timeoutMs} ms`));
+    }, timeoutMs);
     child.stdout.on('data', d => out += d);
     child.stderr.on('data', d => err += d);
+    child.stdin.on('error', () => {});          // a shell that exits early reports through 'close'
     child.on('error', e => done(reject, e));
     child.on('close', code => {
       let json = null;

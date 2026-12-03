@@ -36,8 +36,11 @@ for the daily reading; the weekly newsletter reading still uses Glimmer and its 
 - **`askClaude`** writes the brief to a temp file and passes it with `--system-prompt-file`; the
   facts go on stdin. Nothing with spaces or quotes is put on the command line because the npm shim
   needs a shell on Windows. It runs from the temp folder so no project `CLAUDE.md` is read.
-- **Login.** The CLI must be signed in for the nightly task: `claude setup-token` gives a
-  long-lived subscription token. `claude auth status` shows the state. A logged-out night costs
+- **Login.** The CLI must be signed in as Glenn for the nightly task: `claude auth login` stores
+  the subscription login, and `claude auth status` shows the state. (`claude setup-token` only
+  prints a token, which would have to be set as `CLAUDE_CODE_OAUTH_TOKEN` in the task's
+  environment; it is not used here.) A call that hangs is killed, process tree and all, after ten
+  minutes, so the backup pull and the buffer check in `daily-prose.ps1` still run. A logged-out night costs
   nothing while the seven-day buffer lasts; `daily-prose.ps1` exits 1 when the buffer runs short.
 - **The `/props` Glimmer guard is gone.** The file's `model` field records what wrote it.
 - **The home page** (`hub.js`, `#hub-horoscope`) reads the same `/sky/daily/<day>.json` and shows

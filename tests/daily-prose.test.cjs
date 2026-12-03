@@ -250,3 +250,20 @@ test('a second run over an existing day asks only for the signs the file lacks',
   await W.main(args, ask);
   assert.equal(seen.length, 1, 'a complete day was asked for again');
 }));
+
+// A hung CLI must not hang the nightly task: the backup pull and the buffer check run after the writer.
+test('askClaude gives up on a hung CLI and kills its whole process tree', {skip: process.platform !== 'win32', timeout: 30000}, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-')), pidFile = path.join(dir, 'pid.txt'), PATH = process.env.PATH;
+  fs.writeFileSync(path.join(dir, 'claude.cmd'), '@node -e "require(\'fs\').writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 600000)" "%~dp0pid.txt"\r\n');
+  process.env.PATH = dir + path.delimiter + PATH;
+  try {
+    await assert.rejects(W.askClaude('opus', 'brief', 'facts', 3000), /timed out/);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert.throws(() => process.kill(pid, 0), 'the fake CLI is still running');
+  } finally {
+    process.env.PATH = PATH;
+    try { process.kill(Number(fs.readFileSync(pidFile, 'utf8'))); } catch {}
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+});
