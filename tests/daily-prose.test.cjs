@@ -267,3 +267,21 @@ test('askClaude gives up on a hung CLI and kills its whole process tree', {skip:
     fs.rmSync(dir, {recursive: true, force: true});
   }
 });
+
+// Glenn's own Claude Code setup (global CLAUDE.md, session-start plugins, MCP servers) must not ride
+// along on the nightly call: it added about 35,000 tokens of unrelated instructions (measured 2026-12-03).
+test('askClaude runs the CLI in safe mode, without personal settings or tools, and returns its result', {skip: process.platform !== 'win32', timeout: 30000}, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-')), PATH = process.env.PATH;
+  fs.writeFileSync(path.join(dir, 'fake.js'), 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.stringify({is_error:false,result:process.argv.slice(2).join(" ")+" |stdin:"+s})));');
+  fs.writeFileSync(path.join(dir, 'claude.cmd'), '@node "%~dp0fake.js" %*\r\n');
+  process.env.PATH = dir + path.delimiter + PATH;
+  try {
+    const seen = await W.askClaude('opus', 'brief', 'the facts');
+    assert.match(seen, /^-p --model opus /);
+    assert.match(seen, / --safe-mode /);
+    assert.match(seen, / --tools  /);                    // an empty value: prose needs no tools
+    assert.doesNotMatch(seen, /--bare/);                 // --bare would refuse the subscription login
+    assert.match(seen, /--system-prompt-file \S+ishtar-daily-brief/);
+    assert.match(seen, /\|stdin:the facts$/);
+  } finally { process.env.PATH = PATH; fs.rmSync(dir, {recursive: true, force: true}); }
+});

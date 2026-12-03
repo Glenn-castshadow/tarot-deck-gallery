@@ -148,12 +148,15 @@ async function complete(endpoint, model, messages, overrides = {}) {
 
 // One headless Claude Code call on the subscription login. Everything with spaces or quotes
 // travels by file or stdin, never on the command line, because the npm shim needs a shell on
-// Windows. cwd is the temp folder so no project CLAUDE.md is read.
+// Windows. cwd is the temp folder so no project CLAUDE.md is read. --safe-mode keeps Glenn's own
+// setup (global CLAUDE.md, session-start plugins, hooks, MCP servers) out of the call while the
+// login still applies; --setting-sources project still let the global CLAUDE.md through, and
+// --bare refuses the subscription login (both checked 2026-12-03).
 function askClaude(model, system, prompt, timeoutMs = 600000) {
   return new Promise((resolve, reject) => {
     const file = path.join(os.tmpdir(), `ishtar-daily-brief-${process.pid}.txt`);
     fs.writeFileSync(file, system);
-    const child = spawn('claude', ['-p', '--model', model, '--output-format', 'json', '--no-session-persistence', '--system-prompt-file', `"${file}"`],
+    const child = spawn('claude', ['-p', '--model', model, '--output-format', 'json', '--no-session-persistence', '--safe-mode', '--tools', '""', '--system-prompt-file', `"${file}"`],
       {cwd: os.tmpdir(), shell: true, windowsHide: true});
     let settled = false, out = '', err = '';
     const done = (fn, value) => {
