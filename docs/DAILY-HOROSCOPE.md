@@ -8,7 +8,44 @@ The `/sky/#daily-horoscope` section offers all twelve tropical signs without an 
 
 Validation: `node --test tests/daily-horoscope.test.cjs` covers all signs, house wrapping, existing ephemeris agreement, deterministic readings, daily rollover, leap days and bounds, local date keys, and cache isolation. Run `node --test tests/*.test.cjs` for the JavaScript regression suite.
 
-## The prose layer (2026-09-17)
+## Claude writes the reading (2026-12-03)
+
+Design: `docs/superpowers/specs/2026-12-03-daily-prose-claude-design.md`. This section is current;
+where it disagrees with "The prose layer" below, this one wins. The fact sheet, the day file
+format, the push, the nginx location and the page fallback described below are unchanged.
+
+Glenn found the Glimmer readings poor: the invented scene "feels random and out of place" and the
+sky sentence read as one long run-on. Both came mostly from the old brief. Since 2026-12-03 the
+reading is written by Claude through the headless Claude Code CLI (`claude -p`) on Glenn's
+subscription login. There is no API key. This reverses the September "local model only" decision
+for the daily reading; the weekly newsletter reading still uses Glimmer and its own tools.
+
+- **One call per day, twelve readings.** `buildPrompt(sheet, only)` sends every sign's facts and
+  the Moon's phase; the reply is one JSON object keyed by lowercase sign, read by `parseReadings`
+  (which tolerates a code fence or a sentence around the JSON). Seeing all twelve lets the model
+  vary its own openings, which replaced the rotating opening, setting and place hints.
+- **The brief** (`RULES`, with two `EXAMPLES`): 100 to 130 words in one or two paragraphs, no
+  scene and no invented people or objects, at most one aspect per sentence, sector names
+  paraphrased instead of repeated verbatim.
+- **`validate`** publishes 80 to 170 words, at most two paragraphs, no sentence over 30 words,
+  must mention the Moon, and then applies `commonProblems` unchanged. The verbatim sector-name
+  check is gone.
+- **Retries.** Signs that fail are asked for again on their own, up to three rounds, then omitted
+  as before; a later run fills the gap. If no call succeeds at all (CLI logged out, usage limit)
+  the writer leaves existing files untouched and exits 1.
+- **`askClaude`** writes the brief to a temp file and passes it with `--system-prompt-file`; the
+  facts go on stdin. Nothing with spaces or quotes is put on the command line because the npm shim
+  needs a shell on Windows. It runs from the temp folder so no project `CLAUDE.md` is read.
+- **Login.** The CLI must be signed in for the nightly task: `claude setup-token` gives a
+  long-lived subscription token. `claude auth status` shows the state. A logged-out night costs
+  nothing while the seven-day buffer lasts; `daily-prose.ps1` exits 1 when the buffer runs short.
+- **The `/props` Glimmer guard is gone.** The file's `model` field records what wrote it.
+- **The home page** (`hub.js`, `#hub-horoscope`) reads the same `/sky/daily/<day>.json` and shows
+  the chosen sign's reading above the today strip; with no file it links to the sky page.
+- **Disclosure.** The sky page, About and Privacy say the reading is written by Claude from
+  computed sky facts and that nothing about the visitor is sent.
+
+## The prose layer (2026-09-17, partly superseded above)
 
 Design: `docs/superpowers/specs/2026-09-17-daily-prose-design.md`.
 

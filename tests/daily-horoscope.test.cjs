@@ -137,6 +137,17 @@ test('no file, a timeout, or no fetch at all render the template reading byte fo
 
 test('the disclosure says when the paragraph is model-written and what happens when it is not', () => {
   const source = fs.readFileSync(require.resolve('../daily-horoscope.js'), 'utf8');
-  assert.match(source, /language model running on our own hardware/);
+  assert.match(source, /written by Claude, an AI model made by Anthropic/);
+  assert.match(source, /Only those sky facts are sent to the model/);
+  assert.doesNotMatch(source, /our own hardware/);
   assert.match(source, /shorter template reading appears instead/);
+});
+
+test('About and Privacy say Claude writes the daily horoscope and no longer claim no outside AI service', () => {
+  for (const page of ['../about.html', '../privacy.html']) {
+    const html = fs.readFileSync(require.resolve(page), 'utf8');
+    assert.match(html, /daily horoscope is written by Claude, an AI model made by Anthropic/, page);
+    assert.doesNotMatch(html, /No outside AI service is involved|daily horoscope and the (weekly )?newsletter are written by a language model running on our own/, page);
+    assert.match(html, /nothing about you/, page);
+  }
 });
