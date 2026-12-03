@@ -108,165 +108,145 @@ test('factSheet refuses a bad day', () => {
 const W = require('../tools/write_daily_prose.cjs');
 const SHEET = {sign: 'Aries', ruler: 'Mars', moonSector: {house: 9, name: 'your travel-and-belief sector'},
   aspects: [{planet: 'Saturn', name: 'trine', planetSector: {house: 1, name: 'your sign'}, rulerInvolved: false}], events: []};
-const GOOD = [
-  'Discipline sits easily today. The Moon in your travel-and-belief sector trines Saturn in your sign, and the rule you set yourself last week holds without any effort on your part, which is rare enough to notice. Nothing else in the sky leans on you, so the day is as plain as it looks. Of the two, the steadiness is the stronger pull, and the wish to be somewhere else is only what it steadies.',
-  'A course you have meant to book since the spring sends its last reminder. The page opens on the price, which is lower than the figure you had been carrying around, and on a start date that falls in a week you already have free. A colleague who took the same course two years ago leans over, reads the syllabus off your screen and says the second half is the useful part. Then the colleague goes back to their own desk and leaves the tab open in front of you. The form has four fields, and the reminder says the list closes tonight.',
-  'The phase is a first quarter, which suits adding to something that has already begun. A plan you have carried for six months counts as begun. Treat the booking as the work of the day and do it with the same care you would give a task set by someone else. Do not reopen the question of whether you deserve it. Book it before lunch, then take the long way round on your walk home.'
-].join('\n\n');
+const GOOD = 'Discipline sits easily today. The Moon is in the part of your chart for travel and belief, in easy contact with Saturn in your own sign. The rule you set yourself last week holds without much effort, which is rare enough to notice. Nothing else in the sky leans on you.\n\nThe Moon is at first quarter, a phase that suits deciding and acting. Pick the plan you have carried longest and give it one real hour. Do not reopen the question of whether you have earned it. Book it before lunch.';
 
-test('validate accepts a three-paragraph reading in the brief shape', () => {
-  assert.equal(W.validate(GOOD, SHEET), null);
-});
+test('validate accepts a two-paragraph reading', () => assert.equal(W.validate(GOOD, SHEET), null));
+
+test('validate accepts a reading that names no planet but the Moon', () =>
+  assert.equal(W.validate(GOOD.replace(', in easy contact with Saturn in your own sign', ''), {...SHEET, aspects: []}), null));
 
 test('validate rejects each rule breach with a reason', () => {
+  const long = ' and then'.repeat(12);
   const cases = [
-    ['The Moon in your travel-and-belief sector trines Saturn in your sign. Go.', /words/],
-    [GOOD.slice(0, GOOD.lastIndexOf(',')), /full sentence/],
-    [GOOD + '\n\nMore.', /paragraph/],
+    ['The Moon is quiet. Rest.', /^\d+ words$/],
+    [GOOD + ' More words here.'.repeat(40), /^\d+ words$/],
+    [GOOD.slice(0, GOOD.lastIndexOf(' ')), /full sentence/],
+    [GOOD.replace('. Nothing else', '.\n\nNothing else'), /paragraph/],
     [GOOD.replace('. Nothing else', '.\nNothing else'), /paragraph/],
-    [GOOD.split('\n\n')[0], /^\d+ words$/],
-    [GOOD.replace('The Moon in', 'Your luminary in'), /Moon/],
-    [GOOD.replace('travel-and-belief', 'ninth'), /travel-and-belief/],
+    [GOOD.replaceAll('Moon', 'luminary'), /Moon/],
+    [GOOD.replace('holds without much effort', 'holds' + long + ' without much effort'), /sentence of \d+ words/],
     [GOOD + ' Good luck.', /luck/],
     [GOOD.replace('holds', 'will hold'), /will/],
-    [GOOD.replace('Saturn in your sign', 'Venus in your sign'), /Venus/],
-    [GOOD.replace('in your sign,', 'in Libra,'), /Libra/],
-    [GOOD.replace(', and', ' — and'), /em dash/],
+    [GOOD.replace('Saturn', 'Venus'), /Venus/],
+    [GOOD.replace('in your own sign', 'in Libra'), /Libra/],
+    [GOOD.replace(', in easy', ' — in easy'), /em dash/],
     [GOOD.replace('before lunch', 'at 14:02'), /clock time/],
-    [GOOD.replace('before lunch', 'at 12 degrees'), /degree/],
     [42, /string/]
   ];
   for (const [text, reason] of cases) assert.match(String(W.validate(text, SHEET)), reason, String(text).slice(0, 40));
 });
 
-test('validate publishes 150 to 350 words and refuses a runaway reading', () => {
-  const pad = n => GOOD.replace(/\.$/, '') + ' and on'.repeat(n) + '.';
-  const count = t => t.split(/\s+/).length;
-  const n = (350 - count(GOOD)) / 2;
-  assert.ok(Number.isInteger(n) && n > 0, `fixture is ${count(GOOD)} words`);
-  assert.equal(W.validate(pad(n), SHEET), null);
-  assert.match(W.validate(pad(n + 1), SHEET), /^352 words$/);
+test('validate publishes 80 to 170 words', () => {
+  const words = n => 'The Moon is here. ' + 'Rest a while now. '.repeat((n - 4) / 4).trim();
+  assert.equal(W.validate(words(80), SHEET), null);
+  assert.equal(W.validate(words(168), SHEET), null);
+  assert.match(W.validate(words(76), SHEET), /^76 words$/);
+  assert.match(W.validate(words(172), SHEET), /^172 words$/);
 });
 
-test('the rules name no sign and no planet but the Moon, and the model never sees another sign name', () => {
+test('the brief names no sign and no planet but the Moon, asks for no scene, and its two examples are publishable', () => {
   for (const s of engine.signNames) assert.ok(!W.RULES.includes(s), `RULES names ${s}`);
   for (const p of ['Sun', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']) assert.ok(!new RegExp(`\\b${p}\\b`).test(W.RULES), `RULES names ${p}`);
-  const [system, user] = W.buildMessages(SHEET, {sign: 'Pisces', phase: 'First quarter', illumination: 52});
-  assert.equal(system.role, 'system');
-  assert.ok(system.content.includes(W.RULES) && system.content.includes(W.EXAMPLE));
-  assert.equal(user.role, 'user');
-  assert.ok(user.content.includes('your travel-and-belief sector'));
-  assert.ok(user.content.includes('First quarter'));
-  assert.ok(!user.content.includes('Pisces'), 'the Moon sign leaks to the model');
-  assert.ok(!/\d{4}-\d{2}-\d{2}|\d{2}:\d{2}/.test(user.content), 'a date or time leaks to the model');
+  assert.ok(!/\bscene\b/i.test(W.RULES));
+  const examples = W.EXAMPLES.split('\n---\n');
+  assert.equal(examples.length, 2);
+  const anyPlanet = {...SHEET, aspects: W.PLANETS.map(planet => ({planet}))};
+  for (const ex of examples) assert.equal(W.validate(ex, anyPlanet), null);
 });
 
-test('buildMessages rotates the opening/scene-setting hint by sign', () => {
-  const moon = {sign: 'Pisces', phase: 'First quarter', illumination: 52};
-  const hintOf = content => { const at = content.indexOf('Write the three paragraphs:'); assert.ok(at > 0); return content.slice(at); };
-  const ariesHint = hintOf(W.buildMessages({...SHEET, sign: 'Aries'}, moon)[1].content);
-  const taurusHint = hintOf(W.buildMessages({...SHEET, sign: 'Taurus'}, moon)[1].content);
-  assert.notEqual(ariesHint, taurusHint, 'Aries and Taurus got the same hint sentence');
-  assert.ok(ariesHint.includes('how the day goes'), ariesHint);
-  assert.ok(ariesHint.includes("the area of life named by the Moon's sector"), ariesHint);
+test('buildPrompt carries all twelve signs, or only the ones asked for, and leaks no Moon sign or date', () => {
+  const sheet = engine.factSheet('2026-12-03');
+  const all = W.buildPrompt(sheet);
+  for (const s of engine.signNames) assert.ok(all.includes(`"${s.toLowerCase()}"`), s);
+  assert.ok(all.includes(sheet.moon.phase));
+  assert.ok(all.includes(sheet.signs[0].moonSector.name));
+  assert.ok(!new RegExp(`\\b${sheet.moon.sign}\\b`).test(all), 'the Moon sign leaks to the model');
+  assert.ok(!/\d{4}-\d{2}-\d{2}|\d{2}:\d{2}/.test(all), 'a date or time leaks to the model');
+  const two = W.buildPrompt(sheet, ['aries', 'leo']);
+  assert.ok(two.includes('"aries"') && two.includes('"leo"') && !two.includes('"taurus"'));
 });
 
-test('buildMessages rotates the place of the scene by sign and by day', () => {
-  const moon = {sign: 'Pisces', phase: 'First quarter', illumination: 52};
-  const placeOf = (sign, day) => W.buildMessages({...SHEET, sign}, moon, day)[1].content.match(/have it happen (.+)\.$/)[1];
-  assert.ok(W.PLACES.includes(placeOf('Aries', '2026-09-19')));
-  assert.notEqual(placeOf('Aries', '2026-09-19'), placeOf('Taurus', '2026-09-19'));
-  assert.notEqual(placeOf('Aries', '2026-09-19'), placeOf('Aries', '2026-09-20'));
-  assert.equal(new Set(engine.signNames.map(s => placeOf(s, '2026-09-19'))).size, 12, 'a place repeats within one day');
+test('parseReadings reads bare JSON, fenced JSON and JSON after a preamble; garbage gives {}', () => {
+  const obj = {aries: 'A.', leo: 'B.'}, json = JSON.stringify(obj), fence = '`'.repeat(3);
+  assert.deepEqual(W.parseReadings(json), obj);
+  assert.deepEqual(W.parseReadings(`${fence}json\n${json}\n${fence}`), obj);
+  assert.deepEqual(W.parseReadings(`Here are the readings:\n${json}`), obj);
+  assert.deepEqual(W.parseReadings('sorry'), {});
+  assert.deepEqual(W.parseReadings('{not json}'), {});
+  assert.deepEqual(W.parseReadings(JSON.stringify({aries: 5, leo: 'B.'})), {leo: 'B.'});
 });
 
 test('parseArgs defaults and addDays', () => {
   const o = W.parseArgs([]);
-  assert.equal(o.days, 7); assert.equal(o.endpoint, 'http://127.0.0.1:8088/v1'); assert.equal(o.model, 'muse-glimmer-30b-local');
+  assert.equal(o.days, 7); assert.equal(o.model, 'opus'); assert.ok(!('endpoint' in o));
   assert.equal(o.push, false); assert.equal(o.force, false); assert.match(o.from, /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(W.parseArgs(['--from', '2026-12-30', '--days', '3', '--push', '--force', '--out', 'x']), {...o, from: '2026-12-30', days: 3, push: true, force: true, out: 'x'});
+  assert.throws(() => W.parseArgs(['--endpoint', 'http://x']), /unknown argument/);
   assert.equal(W.addDays('2026-12-30', 3), '2027-01-02');
   assert.equal(W.addDays('2024-02-28', 1), '2024-02-29');
 });
 
-test('a failed HTTP request counts as one attempt, not the whole run', async () => {
+// main() with a stubbed writer: no CLI, no network.
+const DAY = '2026-12-03', DAY_SHEET = engine.factSheet(DAY);
+const reading = sg => `Today is steady for ${sg.sign}. The Moon is in ${sg.moonSector.name.replace(/^your /, 'the part of your chart called ')}. ` + 'Keep to one task and finish it. '.repeat(12).trim();
+const full = () => Object.fromEntries(DAY_SHEET.signs.map(sg => [sg.sign.toLowerCase(), reading(sg)]));
+async function withTmp(fn) {
   const tmpdir = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-prose-'));
-  const originalFetch = globalThis.fetch;
-  let chatCount = 0, firstAttemptFailed = false, lastMaxTokens;
-  try {
-    globalThis.fetch = async (url, init) => {
-      if (url.includes('/props')) {
-        return {ok: true, json: async () => ({model_alias: 'muse-glimmer-30b-local'})};
-      }
-      if (url.includes('/chat/completions')) {
-        chatCount++;
-        // On the very first chat attempt for Aries, throw an error; on the second, succeed.
-        // For other signs, always succeed on the first attempt.
-        if (chatCount === 1 && !firstAttemptFailed) {
-          firstAttemptFailed = true;
-          throw new Error('Network timeout');
-        }
-        const body = JSON.parse(init.body);
-        lastMaxTokens = body.max_tokens;
-        const userMsg = body.messages.find(m => m.role === 'user').content;
-        // Extract the sign from the user message
-        const match = userMsg.match(/Fact sheet for (\w+)/);
-        const sign = match ? match[1] : 'Aries';
-        // Return a paragraph that mentions the sector name from the request
-        const sectorMatch = userMsg.match(/"moonSector":\s*"([^"]+)"/);
-        const sector = sectorMatch ? sectorMatch[1] : 'your sign';
-        const text = `Discipline sits easily today. The Moon in ${sector} makes an easy contact with the planetary influence, and the rule you set yourself last week, the commitment to consistency, holds without any effort on your part, which is noteworthy. The course you keep meaning to pursue looks more affordable than you expected when you finally check. Pursue it before lunch, then take the long walk you promised yourself, the one you have been putting off.`.replace(/^(.*)$/s, '$1\n\n$1\n\n$1');  // three paragraphs, 228 words
-        return {
-          ok: true,
-          json: async () => ({
-            choices: [{message: {content: text}}]
-          })
-        };
-      }
-      throw new Error('Unexpected fetch: ' + url);
-    };
-    const defaultFrom = new Date().toISOString().slice(0, 10);
-    await W.main(['--from', defaultFrom, '--days', '1', '--out', tmpdir]);
-    const file = path.join(tmpdir, `${defaultFrom}.json`);
-    assert.ok(fs.existsSync(file), 'output file not created');
-    const content = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.ok(content.signs.aries, 'aries sign not in output');
-    assert.ok(chatCount >= 2, `expected at least 2 chat attempts, got ${chatCount}`);
-    assert.equal(lastMaxTokens, 2500);
-  } finally {
-    globalThis.fetch = originalFetch;
-    fs.rmSync(tmpdir, {recursive: true});
-  }
-});
+  try { await fn(tmpdir, ['--from', DAY, '--days', '1', '--out', tmpdir], path.join(tmpdir, `${DAY}.json`)); }
+  finally { fs.rmSync(tmpdir, {recursive: true}); }
+}
 
-test('a second run over an existing day writes only the signs the file lacks', async () => {
-  const tmpdir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'daily-prose-fill-'));
-  const originalFetch = globalThis.fetch;
-  const asked = [];
-  try {
-    globalThis.fetch = async (url, init) => {
-      if (url.includes('/props')) return {ok: true, json: async () => ({model_alias: 'muse-glimmer-30b-local'})};
-      const user = JSON.parse(init.body).messages.find(m => m.role === 'user').content;
-      asked.push(user.match(/Fact sheet for (\w+)/)[1]);
-      const sector = user.match(/"moonSector":\s*"([^"]+)"/)[1];
-      const para = `Discipline sits easily today. The Moon in ${sector} steadies the hours, and the rule you set yourself last week holds without any effort on your part, which is rare enough to notice and worth using while it lasts. The course you keep meaning to book looks affordable when the page finally opens on the price. Book it before lunch, then take the long way round on the walk home, the one past the river.`;
-      return {ok: true, json: async () => ({choices: [{message: {content: [para, para, para].join('\n\n')}}]})};
-    };
-    const day = '2026-09-20', file = path.join(tmpdir, `${day}.json`);
-    const kept = {};
-    for (const s of engine.signNames) if (s !== 'Aquarius') kept[s.toLowerCase()] = `kept ${s}`;
-    fs.writeFileSync(file, JSON.stringify({day, signs: kept}));
-    await W.main(['--from', day, '--days', '1', '--out', tmpdir]);
-    assert.deepEqual(asked, ['Aquarius']);
-    const after = JSON.parse(fs.readFileSync(file, 'utf8')).signs;
-    assert.deepEqual(Object.keys(after), engine.signNames.map(s => s.toLowerCase()));
-    assert.equal(after.aries, 'kept Aries');
-    assert.match(after.aquarius, /^Discipline/);
-    asked.length = 0;
-    await W.main(['--from', day, '--days', '1', '--out', tmpdir]);
-    assert.deepEqual(asked, [], 'a complete day was asked for again');
-  } finally {
-    globalThis.fetch = originalFetch;
-    fs.rmSync(tmpdir, {recursive: true});
-  }
-});
+test('one call writes all twelve signs and records the model', () => withTmp(async (dir, args, file) => {
+  const calls = [];
+  await W.main(args, async (model, system, prompt) => { calls.push({model, system, prompt}); return JSON.stringify(full()); });
+  const f = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].model, 'opus');
+  assert.ok(calls[0].system.includes(W.RULES) && calls[0].system.includes(W.EXAMPLES));
+  assert.deepEqual(Object.keys(f.signs), engine.signNames.map(s => s.toLowerCase()));
+  assert.equal(f.model, 'opus'); assert.equal(f.day, DAY);
+}));
+
+test('a sign that fails validation is asked for again alone', () => withTmp(async (dir, args, file) => {
+  const seen = [];
+  await W.main(args, async (model, system, prompt) => {
+    seen.push(prompt);
+    const all = full(); if (seen.length === 1) all.leo = 'Too short.';
+    return JSON.stringify(all);
+  });
+  assert.equal(seen.length, 2);
+  assert.ok(seen[1].includes('"leo"') && !seen[1].includes('"aries"'));
+  assert.equal(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).signs).length, 12);
+}));
+
+test('a sign still failing after three rounds is omitted and the other eleven are written', () => withTmp(async (dir, args, file) => {
+  let calls = 0;
+  await W.main(args, async () => { calls++; return JSON.stringify({...full(), leo: 'Too short.'}); });
+  assert.equal(calls, 3);
+  const signs = JSON.parse(fs.readFileSync(file, 'utf8')).signs;
+  assert.equal(Object.keys(signs).length, 11); assert.ok(!('leo' in signs));
+}));
+
+test('when every call throws, an existing day file is left byte for byte and main rejects', () => withTmp(async (dir, args, file) => {
+  const before = JSON.stringify({day: DAY, signs: {aries: 'kept Aries'}});
+  fs.writeFileSync(file, before);
+  await assert.rejects(W.main(args, async () => { throw new Error('Failed to authenticate'); }), /Failed to authenticate/);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+}));
+
+test('a second run over an existing day asks only for the signs the file lacks', () => withTmp(async (dir, args, file) => {
+  const kept = {};
+  for (const s of engine.signNames) if (s !== 'Aquarius') kept[s.toLowerCase()] = `kept ${s}`;
+  fs.writeFileSync(file, JSON.stringify({day: DAY, signs: kept}));
+  const seen = [];
+  const ask = async (model, system, prompt) => { seen.push(prompt); return JSON.stringify(full()); };
+  await W.main(args, ask);
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0].includes('"aquarius"') && !seen[0].includes('"aries"'));
+  const after = JSON.parse(fs.readFileSync(file, 'utf8')).signs;
+  assert.deepEqual(Object.keys(after), engine.signNames.map(s => s.toLowerCase()));
+  assert.equal(after.aries, 'kept Aries');
+  assert.match(after.aquarius, /^Today is steady/);
+  await W.main(args, ask);
+  assert.equal(seen.length, 1, 'a complete day was asked for again');
+}));
