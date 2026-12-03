@@ -1,5 +1,37 @@
 # VPS deployment
 
+## 2026-12-03 Daily horoscope written by Claude; the reading on the home page
+
+Deployed `628c4c7` at Glenn's request ("the daily horoscope needs to be exposed better on the home page, and
+the writing of the horoscope isn't great"; "Deploy"). **Static only**, plus new day files in `daily/`.
+
+The daily reading is now written by Claude through the headless Claude Code CLI on Glenn's subscription login,
+100 to 130 words with no invented scene, and the home page shows it in its own block (`#hub-horoscope`) above
+the today strip. The sky page disclosure, About and Privacy say so. Design:
+`docs/superpowers/specs/2026-12-03-daily-prose-claude-design.md`; how it works: `docs/DAILY-HOROSCOPE.md`.
+
+**Release.** `/opt/tarot-game/releases/20261203-daily-claude-628c4c7`, a `cp -al` copy of
+`20261114-book-oracles-fix-5edbf8f`: 7 files replaced (`index.html`, `hub.js`, `hub.css`,
+`daily-horoscope.js`, `about.html`, `privacy.html`, `sky/index.html`). Each was removed in the copy first, then
+written from its `git show` blob and checked by SHA-256 against the commit; the previous release was confirmed
+untouched. `git archive` is not usable from this Windows checkout: it converts line endings, and its `sky/`
+directory entry makes `tar --unlink-first` fail.
+
+Rollback:
+`ln -sfn /opt/tarot-game/releases/20261114-book-oracles-fix-5edbf8f /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+A rollback restores the old pages but not the old readings: the Glimmer-written files for 2026-12-03 to
+2026-12-09 are kept on GLENNHOMEPC in `output/daily-prose-glimmer-backup/` (gitignored) and can be pushed back
+with `ssh vps` the way `tools/write_daily_prose.cjs` does.
+
+**Cache keys.** `hub.js?v=horoscope-1`, `hub.css?v=horoscope-1` on `/`; `daily-horoscope.js?v=5` on `/sky/`.
+
+**Day files.** `/opt/tarot-game/daily/2026-12-03.json` to `2026-12-10.json` rewritten with `--force --push`
+after the release went live, so the disclosure was true before any Claude-written reading was served.
+
+**Nightly task.** `C:\Users\glenn\Scripts\daily-prose.ps1` no longer loads Glimmer, restores Qwen or needs
+`N:` (previous version beside it as `daily-prose.ps1.bak-20261203`). It needs the CLI signed in
+(`claude auth status`); the login made on 2026-12-03 reports an expiry of 2027-01-02.
+
 ## 2026-11-14 Oracles of the book on /divination/: the Homer oracle and the Virgilian lots
 
 Deployed `0b28eec`, then `5edbf8f`, at Glenn's request ("add the Homer oracle and bibliomancy to the site";

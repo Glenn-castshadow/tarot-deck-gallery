@@ -86,3 +86,5 @@ output/round-decks/
 
 # Crystal image-generation masters stay in the workspace; optimized web assets are versioned.
 crystal-art/raw/
+
+output/daily-prose-*/
