@@ -77,7 +77,7 @@ function stylesheetLinks() {
     const tag = page.match(new RegExp(`<link rel="stylesheet" href="/${name.replace('.', '\\.')}\\?v=[^"]*">`));
     if (!tag) throw new Error(`divination/index.html no longer links ${name}`);
     return tag[0];
-  }).concat('<link rel="stylesheet" href="/reference-pages.css?v=3">').join('\n    ');
+  }).concat('<link rel="stylesheet" href="/reference-pages.css?v=4">').join('\n    ');
 }
 
 function jsonLd({url, title, description, image, crumbs}) {
@@ -90,7 +90,7 @@ function jsonLd({url, title, description, image, crumbs}) {
   return JSON.stringify({'@context': 'https://schema.org', '@graph': [page, list]}).replace(/</g, '\\u003c');
 }
 
-function renderPage({url, section, title, description, image, crumbs, body}) {
+function renderPage({url, section, title, description, image, crumbs, body, script}) {
   const shell = SiteShell.render({page: section, variant: 'compact', heading: 'p'});
   const chrome = accountChrome();
   const fullTitle = `${title} · Ishtar Insights`;
@@ -137,7 +137,8 @@ function renderPage({url, section, title, description, image, crumbs, body}) {
     </main>
     ${chrome.dialog}
     ${shell.notice}
-    ${chrome.scripts}
+    ${chrome.scripts}${script ? `
+    ${script}` : ''}
   </body>
 </html>
 `;
@@ -251,16 +252,20 @@ function signPages() {
     const facts = [['Dates', esc(range(i))], ['Element', esc(sign.element)], ['Modality', esc(sign.modality)], ['Ruler', esc(sign.ruler)],
       ['Stones', BirthLore.stoneLinks(sign.stones)], ['Flower', esc(sign.flower)], ['Mantra', esc(sign.mantra)]];
     const body = `<header><p class="ref-kicker">${esc(sign.element)} · ${esc(sign.modality)}</p><h1><span aria-hidden="true">${sign.symbol}</span> ${esc(sign.name)}</h1><p class="ref-keywords">${esc(range(i))}</p></header>
+        <section class="sign-today" data-sign-today="${slug}" aria-labelledby="sign-today-title"><p class="ref-kicker" data-sign-date>Today</p><h2 id="sign-today-title">${esc(sign.name)} horoscope for today</h2>
+          <div class="sign-today-reading" data-sign-reading><noscript><p>Today's reading needs JavaScript.</p></noscript></div>
+          <p class="ref-note">Written by Claude, an AI model, from the day's calculated sky. For reflection.</p>
+          <p class="sign-today-more"><a href="/sky/?sign=${slug}#daily-horoscope">More on today's sky for ${esc(sign.name)}</a></p></section>
         <figure class="ref-banner"><img src="/assets/newsletter/signs/${slug}.jpg" width="1200" height="520" alt="${esc(sign.name)}, illustrated"></figure>
         <dl class="ref-facts">${facts.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl>
         <section><h2>${esc(sign.name)} in brief</h2><p>${esc(sign.horoscope)}</p></section>
         ${card >= 0 ? `<section><h2>${esc(sign.name)} in the tarot</h2><p>In the Golden Dawn attributions ${esc(sign.name)} belongs to <a href="${cardUrl(card)}">${esc(TarotReference.name(card))}</a>.</p></section>` : ''}
-        <p class="ref-cta"><a class="ref-button" href="/sky/?sign=${slug}#daily-horoscope">Read today's ${esc(sign.name)} horoscope</a><a href="/charts/#birthday-room">Find your rising sign with a birth chart</a></p>
+        <p class="ref-cta"><a class="ref-button" href="/charts/#birthday-room">Find your rising sign with a birth chart</a></p>
         ${pager(near(i - 1), near(i + 1))}`;
     return {file: `sky/signs/${slug}/index.html`, url: url(sign), html: renderPage({url: url(sign), section: 'sky',
       title: `${sign.name} zodiac sign: dates, element and ruler`,
       description: clip(`${sign.name}, ${range(i)}. ${sign.element} sign, ${sign.modality.toLowerCase()}, ruled by ${sign.ruler}. ${sign.horoscope}`),
-      image: {src: `/assets/newsletter/signs/${slug}.jpg`, width: 1200, height: 520}, crumbs: [...crumbsBase, {name: sign.name, url: url(sign)}], body})};
+      image: {src: `/assets/newsletter/signs/${slug}.jpg`, width: 1200, height: 520}, crumbs: [...crumbsBase, {name: sign.name, url: url(sign)}], body, script: '<script src="/sign-today.js?v=1"></script>'})};
   });
   const indexBody = `<header><p class="ref-kicker">12 signs</p><h1>The zodiac signs</h1><p class="ref-keywords">Dates, element, modality and ruler for each sign, with a link to today's horoscope.</p></header>
         <ul class="ref-index">${signs.map((sign, i) => `<li><a href="${url(sign)}"><span aria-hidden="true">${sign.symbol}</span> ${esc(sign.name)}</a><small>${esc(range(i))}</small></li>`).join('')}</ul>

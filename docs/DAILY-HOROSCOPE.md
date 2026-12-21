@@ -45,6 +45,10 @@ for the daily reading; the weekly newsletter reading still uses Glimmer and its 
 - **The `/props` Glimmer guard is gone.** The file's `model` field records what wrote it.
 - **The home page** (`hub.js`, `#hub-horoscope`) reads the same `/sky/daily/<day>.json` and shows
   the chosen sign's reading above the today strip; with no file it links to the sky page.
+- **The sign pages** (`/sky/signs/<sign>/`, `sign-today.js`, since 2026-12-21) read the same file for the
+  reader's local date and show that sign's reading above the picture, crediting Claude. With no file or no
+  reading for the sign they point to the sky page. `reference-pages.css` reserves the height of a usual reading
+  so the page does not jump; revisit it if the length in `RULES` changes.
 - **Disclosure.** The sky page, About and Privacy say the reading is written by Claude from
   computed sky facts and that nothing about the visitor is sent.
 

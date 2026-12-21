@@ -191,6 +191,45 @@ test('100 crystal pages, each with its prose, correspondences and links', () => 
   }
 });
 
+test('each sign page carries today\'s horoscope for its own sign, and only sign pages load it', () => {
+  const pages = B.signPages();
+  assert.doesNotMatch(pages[0].html, /sign-today/, 'the index');
+  for (const {url, html} of pages.slice(1)) {
+    const slug = url.split('/')[3];
+    assert.equal((html.match(/data-sign-today="([a-z]+)"/) || [])[1], slug);
+    assert.match(html, /<script src="\/sign-today\.js\?v=\d+"><\/script>\n  <\/body>/);
+  }
+  assert.doesNotMatch(B.cardPages()[1].html, /sign-today/);
+});
+
+test('sign-today.js shows its own sign\'s reading, and points to the sky page when there is none', async () => {
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'sign-today.js'), 'utf8');
+  const now = new Date(), pad = n => String(n).padStart(2, '0');
+  const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const run = async reply => {
+    const output = {children: [], replaceChildren(...c) { this.children = c; }}, date = {textContent: ''}, asked = [];
+    let missing;
+    const root = {dataset: {signToday: 'leo'}, querySelector: s => s.includes('date') ? date : output, classList: {toggle: (_, on) => { missing = on; }}};
+    vm.runInNewContext(source, {Intl, Date, AbortSignal, fetch: async url => { asked.push(url); return reply(); },
+      document: {querySelector: () => root, addEventListener() {}, createElement: () => ({textContent: ''})}});
+    await new Promise(r => setTimeout(r, 5));
+    return {text: output.children.map(p => p.textContent), missing, asked, date: date.textContent};
+  };
+  const file = {day, signs: {leo: 'First <b>part</b>.\n\nSecond part.', aries: 'Not this one.'}};
+  const good = await run(() => ({ok: true, json: async () => file}));
+  assert.deepEqual(good.text, ['First <b>part</b>.', 'Second part.'], 'two paragraphs, set as text');
+  assert.equal(good.missing, false);
+  assert.deepEqual(good.asked, [`/sky/daily/${day}.json`]);
+  assert.ok(good.date);
+  for (const reply of [() => ({ok: false}), () => { throw new Error('offline'); }, () => ({ok: true, json: async () => ({...file, day: '2020-01-01'})}),
+    () => ({ok: true, json: async () => ({day, signs: {aries: 'x'}})})]) {
+    const bad = await run(reply);
+    assert.deepEqual(bad.text, ['Today’s reading is on the sky page.']);
+    assert.equal(bad.missing, true);
+  }
+});
+
 test('sign pages link their stones to the crystal pages', () => {
   const aquarius = B.signPages().find(p => p.url === '/sky/signs/aquarius/');
   assert.ok(aquarius.html.includes('<a href="/crystals/amethyst/">Amethyst</a> · <a href="/crystals/garnet/">garnet</a>'));
