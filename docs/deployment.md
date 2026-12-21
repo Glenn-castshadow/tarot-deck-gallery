@@ -1,5 +1,29 @@
 # VPS deployment
 
+## 2026-12-21 Share buttons
+
+Deployed `db6196f` at Glenn's request ("Add the sharing buttons next"; "Commit, publish and push to GitHub"). Static
+files only.
+
+- New `share.js`: opens the visitor's own share menu, or copies the link where there is none. Buttons sit on today's
+  horoscope (home and sky page), the daily card, today's crystal, the big three on `/charts/` and every single card,
+  hexagram, sign and crystal page. No third-party scripts; see "Sharing" in `docs/SITE-STRUCTURE.md`.
+- `privacy.html` has a "Sharing" section.
+- The link under today's crystal was the browser's default blue; it is now plum.
+
+**Release.** `/opt/tarot-game/releases/20261221-share-buttons-db6196f`, a `cp -al` copy of
+`20261221-short-lists-2f554c0` with 276 files replaced and `share.js` added. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-short-lists-2f554c0 /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `share.js?v=1`; `site-shell.css`, `hub.js`, `daily-horoscope.css`, `crystals.css` and `celestial-room.css`
+`?v=share-1`; `daily-horoscope.js?v=6`, `tarot.js?v=13`, `crystals.js?v=6`, `natal-room.js?v=13`.
+
+**Validation.** Suite 788 of 788 before the last two stylesheet edits, then the page, share, hub, crystal and shell tests
+again. All 277 served files match the commit; the previous release was confirmed untouched. On the live site every kind
+of button was pressed at phone and desktop size with a stand-in for the share menu and clipboard: right text and link
+each time, no script errors, failed files or sideways scroll. Not checked: a real phone's share menu, Safari, or how
+previews look inside other apps.
+
 ## 2026-12-21 Shorter lists on phones, square crystal pictures
 
 Deployed `2f554c0` at Glenn's request ("Shorten the long phone lists next"; "Commit, publish and push to GitHub").
