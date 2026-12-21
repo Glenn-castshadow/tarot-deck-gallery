@@ -1,5 +1,28 @@
 # VPS deployment
 
+## 2026-12-21 Buttons scroll to the reading they draw
+
+Deployed `3fc932c` at Glenn's request (he reported that **Read my sky** left the page at the form; "Commit, publish and
+push to GitHub"). Static files only.
+
+- Read my sky and the other draw, cast, compare, update and sample buttons scroll to their result at every screen size
+  (`RESULTS` in `mobile-sections.js`; see "Buttons that draw a reading" in `docs/MOBILE-SECTIONS.md`). A form that only
+  shows an error leaves the page where it is.
+- `#cx-transits`, `#cx-synastry` and `#cx-bazi` land on the chosen view, not the top of the section.
+- Planetary hours no longer redraws when the city is not recognised.
+
+**Release.** `/opt/tarot-game/releases/20261221-scroll-to-reading-3fc932c`, a `cp -al` copy of
+`20261221-share-buttons-db6196f` with 12 files replaced. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-share-buttons-db6196f /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `mobile-sections.js` and `celestial-extras.css` `?v=results-1`, `celestial-extras.js?v=8`,
+`planetary-hours.js?v=3`.
+
+**Validation.** Suite 789 of 789. All 12 served files match the commit; the previous release was confirmed untouched. On
+the live site every listed button was pressed at 375 and 1366 pixels wide with smooth scrolling on: each result stopped
+20px from the top of the screen or the menu, and three form errors left the page still. Not checked: a real phone or
+Safari.
+
 ## 2026-12-21 Share buttons
 
 Deployed `db6196f` at Glenn's request ("Add the sharing buttons next"; "Commit, publish and push to GitHub"). Static
