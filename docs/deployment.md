@@ -1,5 +1,29 @@
 # VPS deployment
 
+## 2026-12-21 Shorter lists on phones, square crystal pictures
+
+Deployed `2f554c0` at Glenn's request ("Shorten the long phone lists next"; "Commit, publish and push to GitHub").
+Static files only.
+
+- On phones the crystal library starts with 20 of 100, the deck archive with 6 of 32 and the card browser with 12 of 79,
+  each with a **Show more** button (`MobileSections.showFirst`; see "Long lists" in `docs/MOBILE-SECTIONS.md`). Desktop
+  and print keep the full lists.
+- The look-up pages (`/tarot/cards/`, `/divination/i-ching/`, `/sky/signs/`) use two columns on phones.
+- Crystal pictures on `/crystals/` were drawn 86x320 instead of square at every screen size: the `height` attribute beat
+  `aspect-ratio` until `.crystal-image` got `height: auto`.
+
+**Release.** `/opt/tarot-game/releases/20261221-short-lists-2f554c0`, a `cp -al` copy of `20261221-text-12px-e05906e`
+with 272 files replaced. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-text-12px-e05906e /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `mobile-sections.js` and `.css` `?v=show-more-1`, `crystals.js?v=5`, `crystals.css?v=min12-2`,
+`deck-archive.js?v=5`, `tarot.js?v=12`, `reference-pages.css?v=5`.
+
+**Validation.** Suite 784 of 784. All 272 served files match the commit; the previous release was confirmed untouched.
+On the live site all three lists were opened to the end at phone size, filtered, and checked on desktop and in print;
+closing the card viewer on a later card opens the list that far. No script errors, failed files or sideways scroll. Not
+checked: a real phone or Safari.
+
 ## 2026-12-21 No page text below 12px
 
 Deployed `e05906e` at Glenn's request ("Raise the smallest text to 12px next"; "Commit, publish and push to GitHub").
