@@ -17,6 +17,11 @@ overviews can be expanded separately. Full tarot readings have individual card
 chapters (one open at a time), an overall synthesis, and card connections.
 First-time visitors see the birth form open when they open the birthday area.
 
+`mobile-sections.js` runs right after `SiteShell.mount()`, before the room scripts, and adds `is-folded` to
+`<html>`. Until then `mobile-sections.css` keeps everything below the nav hidden, for four seconds at most. When the
+script ran last, a phone painted every section open and then folded them (layout shift 0.47 on `/tarot/`). Fragment
+links, `data-fold-open` and nested folds are handled again on `DOMContentLoaded`, once the rooms have rendered.
+
 The disclosures move existing DOM elements; closing a section does not clear
 inputs, redraw cards, change the selected chart, or reset archive search. A
 small MutationObserver enhances newly rendered reports while preserving focus

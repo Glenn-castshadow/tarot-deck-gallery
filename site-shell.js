@@ -19,11 +19,14 @@
     {key: 'account', href: '/account/', hash: '#account-room', label: 'Account', blurb: 'Sign-in, your journal, and saving preferences'}
   ];
 
+  // One drawing at three widths, so a phone does not download the 1233px file to show it at 160px.
+  const logo = (sizes, attrs) => `<img src="/assets/ishtar-insights-logo-hero.webp" srcset="/assets/ishtar-insights-logo-480.webp 480w, /assets/ishtar-insights-logo-800.webp 800w, /assets/ishtar-insights-logo-hero.webp 1233w" sizes="${sizes}" ${attrs} width="1233" height="895">`;
+
   function renderHeroHeader() {
     return `<header class="masthead masthead--hero">
         <a class="skip-link" href="#content">Skip to content</a>
         <div class="account-bar"><button type="button" id="account-button" class="account-button" aria-haspopup="dialog">Sign in</button></div>
-        <div class="brand-lockup"><img src="/assets/ishtar-insights-logo-hero.webp" alt="Ishtar Insights lotus logo" width="1233" height="895"></div>
+        <div class="brand-lockup">${logo('(max-width: 700px) min(260px, 72vw), min(300px, 66vw)', 'alt="Ishtar Insights lotus logo" data-wait')}</div>
         <h1>A little clarity. A deeper connection.</h1>
         <p class="lede">Free tarot readings, a real birth chart and a daily horoscope. No ads, nothing to install.</p>
         <div class="hero-actions"><a class="hero-cta" href="/tarot/#tarot-readings">Begin a reading <span aria-hidden="true">→</span></a><a class="hero-cta hero-cta--ghost" href="/charts/#birthday-room">Explore your birth sky</a></div>
@@ -42,7 +45,7 @@
     return `<header class="masthead masthead--compact">
         <a class="skip-link" href="#content">Skip to content</a>
         <div class="account-bar"><button type="button" id="account-button" class="account-button" aria-haspopup="dialog">Sign in</button></div>
-        <div class="brand-lockup"><img src="/assets/ishtar-insights-logo-hero.webp" alt="Ishtar Insights lotus logo" width="1233" height="895"></div>
+        <div class="brand-lockup">${logo('160px', 'alt="Ishtar Insights lotus logo"')}</div>
         ${titleHTML}
       </header>`;
   }
@@ -77,7 +80,7 @@
   function renderFooter() {
     return `<footer class="footer">
         <div class="footer-sign">
-          <img src="/assets/ishtar-insights-logo-hero.webp" alt="" width="1233" height="895" loading="lazy" decoding="async">
+          ${logo('170px', 'alt="" loading="lazy" decoding="async"')}
           <p><strong>Look closer.</strong></p>
         </div>
         <nav class="footer-lookup" aria-labelledby="footer-lookup-title">
@@ -156,6 +159,9 @@
 
   function animateHeroLogo(img, win) {
     if (!img || !win.matchMedia || win.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    // The video is 0.7-1 MB: a slow or metered connection keeps the static logo.
+    const net = win.navigator && win.navigator.connection;
+    if (net && (net.saveData || /2g|3g/.test(net.effectiveType))) return null;
     const doc = img.ownerDocument;
     const video = doc.createElement('video');
     video.muted = true;
@@ -192,9 +198,15 @@
     const parts = {header, nav, footer, notice};
     Object.keys(parts).forEach(name => {
       const target = document.querySelector(`[data-shell="${name}"]`);
-      if (target) target.innerHTML = parts[name];
+      // The pages carry this HTML already (tools/build_reference_pages.cjs), so nothing jumps when
+      // the script arrives; an empty target is still filled.
+      if (target && !target.firstElementChild) target.innerHTML = parts[name];
     });
-    if (variant === 'hero') animateHeroLogo(document.querySelector('.brand-lockup img'), window);
+    if (variant === 'hero') {
+      const img = document.querySelector('.brand-lockup img');
+      if (img) img.removeAttribute('data-wait');   // hub.css hides it until here, so the open lotus never flashes before the bud
+      animateHeroLogo(img, window);
+    }
   }
 
   return {NAV, render, mount, collectSections, animateHeroLogo, ICONS, PATH_MARKS, FOLD_MARKS, mark};

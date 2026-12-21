@@ -14,19 +14,35 @@
     <link rel="canonical" href="https://ishtarinsights.com/numerology/">
     <link rel="preload" href="/assets/fonts/dm-sans-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/assets/fonts/playfair-display-latin-600-800.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/celestial-hero-900.webp" as="image" type="image/webp" media="(max-width: 700px)">
     <link rel="stylesheet" href="/assets/fonts/fonts.css?v=1">
     <link rel="stylesheet" href="/styles.css?v=site-shell-3">
     <link rel="stylesheet" href="/site-shell.css?v=10">
     <link rel="stylesheet" href="/account.css?v=c5-2">
     <link rel="stylesheet" href="/celestial-room.css?v=angle-labels-1">
     <link rel="stylesheet" href="/numerology.css?v=3">
-    <link rel="stylesheet" href="/mobile-sections.css?v=3">
+    <link rel="stylesheet" href="/mobile-sections.css?v=4">
   </head>
   <body>
     <div class="grain" aria-hidden="true"></div>
     <main class="shell">
-      <div data-shell="header"></div>
-      <div data-shell="nav"></div>
+      <div data-shell="header"><header class="masthead masthead--compact">
+        <a class="skip-link" href="#content">Skip to content</a>
+        <div class="account-bar"><button type="button" id="account-button" class="account-button" aria-haspopup="dialog">Sign in</button></div>
+        <div class="brand-lockup"><img src="/assets/ishtar-insights-logo-hero.webp" srcset="/assets/ishtar-insights-logo-480.webp 480w, /assets/ishtar-insights-logo-800.webp 800w, /assets/ishtar-insights-logo-hero.webp 1233w" sizes="160px" alt="Ishtar Insights lotus logo" width="1233" height="895"></div>
+        <h1>Numerology</h1>
+      </header></div><!-- /shell header -->
+      <div data-shell="nav"><div class="page-nav"><nav class="section-nav" aria-label="Site pages">
+        <a href="/">Home</a>
+        <a href="/tarot/">Tarot</a>
+        <a href="/sky/">Sky</a>
+        <a href="/charts/">Charts</a>
+        <a href="/eastern/">Eastern</a>
+        <a href="/numerology/" aria-current="page">Numerology</a>
+        <a href="/divination/">Divination</a>
+        <a href="/crystals/">Crystals</a>
+        <a href="/account/">Account</a>
+      </nav></div><span id="content" tabindex="-1"></span></div><!-- /shell nav -->
 
       <section class="reading-room" aria-label="The numerology studio" data-room="numerology">
         <div id="birthday-room" class="birthday-panel" data-fold="Numerology studio" data-fold-key="numerology" data-fold-subtitle="Your birth date · six perspectives">
@@ -74,7 +90,20 @@
         </div>
       </section>
 
-      <div data-shell="footer"></div>
+      <div data-shell="footer"><footer class="footer">
+        <div class="footer-sign">
+          <img src="/assets/ishtar-insights-logo-hero.webp" srcset="/assets/ishtar-insights-logo-480.webp 480w, /assets/ishtar-insights-logo-800.webp 800w, /assets/ishtar-insights-logo-hero.webp 1233w" sizes="170px" alt="" loading="lazy" decoding="async" width="1233" height="895">
+          <p><strong>Look closer.</strong></p>
+        </div>
+        <nav class="footer-lookup" aria-labelledby="footer-lookup-title">
+          <p id="footer-lookup-title">Look something up</p>
+          <a href="/tarot/cards/">Tarot card meanings</a><a href="/sky/signs/">Zodiac signs</a><a href="/divination/i-ching/">I Ching hexagrams</a><a href="/crystals/#crystal-library">Crystal meanings</a>
+        </nav>
+        <nav class="footer-links" aria-label="About this site">
+          <a href="/about.html">About</a><a href="/about.html#contact">Contact</a><a href="/privacy.html">Privacy</a><a href="/cookie-policy.html">Cookies &amp; browser storage</a><button type="button" class="text-button" data-storage-settings>Cookie settings</button>
+        </nav>
+        <p class="footer-credit">Created by <a href="https://castshadow.com">Cast Shadow Design</a>.</p>
+      </footer></div><!-- /shell footer -->
     </main>
 
     <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-dialog-title">
@@ -84,9 +113,16 @@
       <p id="account-dialog-status" role="status" aria-live="polite"></p>
     </dialog>
     <form id="newsletter-form"></form>
-    <div data-shell="notice"></div>
-    <script src="/site-shell.js?v=24"></script>
+    <div data-shell="notice"><section id="storage-notice" class="storage-notice" aria-labelledby="storage-title" hidden>
+      <h2 id="storage-title">A little space for your next visit</h2>
+      <p>May we save your birth details, deck choice and daily card in this browser? This is optional. You can use every reading without saving. We do not use advertising or analytics cookies.</p>
+      <p><a href="/cookie-policy.html">Cookies &amp; browser storage policy</a></p>
+      <p id="storage-status"></p>
+      <div class="storage-actions"><button type="button" data-storage-choice="decline">No optional saving</button><button type="button" data-storage-choice="allow">Allow saving</button></div>
+    </section></div><!-- /shell notice -->
+    <script src="/site-shell.js?v=25"></script>
     <script>SiteShell.mount('numerology');</script>
+    <script src="/mobile-sections.js?v=fold-first-1"></script>
     <script src="/rooms.js?v=c5-kinds-1"></script>
     <script src="/storage-preferences.js?v=sun-sign-1"></script>
     <script src="/account-core.js?v=newsletter-sign-1"></script>
@@ -115,6 +151,5 @@
         if (result === 'unknown' || result === 'failed') IshtarAccountUI.openPanel('This reading cannot be replayed on this page version.');
       });
     </script>
-    <script src="/mobile-sections.js?v=data-fold-6"></script>
   </body>
 </html>

@@ -6,7 +6,11 @@
    it into a .mobile-fold, so its children keep acting as direct .reading-room grid items. */
 [data-fold-key="tarot"] { display: contents; }
 .mobile-fold > .fold-body[hidden] { display: none !important; }
+@keyframes fold-wait { from, to { visibility: hidden; } }
 @media screen and (max-width: 700px) {
+  /* Until the sections are folded, keep them out of sight: painting them open and then folding them
+     threw the page around. Four seconds at most, so a failed script never leaves the page empty. */
+  html:not(.is-folded) .shell > [data-shell="nav"] ~ * { animation: fold-wait 4s; }
   .mobile-section-index { display: block; margin: 0 0 17px; color: #6d586f; font-size: 13px; line-height: 1.7; }
   .reading-room { gap: 0; padding: 0; margin-bottom: 0; overflow: visible; background: transparent; box-shadow: none; }
   .reading-room::before { display: none; }

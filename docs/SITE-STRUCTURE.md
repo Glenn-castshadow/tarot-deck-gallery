@@ -46,6 +46,11 @@ four `[data-shell]` targets that every page declares in the same order inside
 <div data-shell="footer"></div>
 ```
 
+**The targets are filled in the HTML itself** (since 2026-12-21): `node tools/build_reference_pages.cjs` writes the
+rendered shell into the nine hand-written pages, between each target and its `<!-- /shell … -->` marker, and `--check`
+fails when a page is stale. Run it after changing `site-shell.js`, or a `[data-fold]` id or label. `mount()` fills only
+an empty target. When the script added the header, phones painted the page and then threw it down.
+
 `[data-shell="notice"]` (the storage-consent banner) is mounted outside `<main>`, right
 before the closing `</body>` scripts. Every page calls `SiteShell.mount('<page-key>')`
 immediately after loading `site-shell.js`, e.g. `SiteShell.mount('tarot')`. The hub uses
@@ -78,8 +83,8 @@ stays documented).
 
 Every page after `SiteShell.mount(...)` loads `rooms.js`, then the shared
 storage/account stack (`storage-preferences.js`, `account-core.js`, `account.js`) before
-any page-specific module. Every one of the eight topic pages ends with
-`mobile-sections.js`; the hub does not load it at all (see its script list below — it
+any page-specific module. On the eight topic pages `mobile-sections.js` comes straight after the mount, so sections
+fold before the slow scripts load (`mobile-sections.css` hides them until then, four seconds at most); the hub does not load it at all (see its script list below — it
 has no `[data-fold]` markup for that module to act on). The table below is the exact
 `<script src>` order read from each page's `index.html`; anything not in the brief's
 page table but present in the file is called out.
@@ -92,22 +97,21 @@ item, written into `today.innerHTML` by `hub.js`'s `render()`, is fixed copy lin
 to `/crystals/#crystal-day`, not a computed stone — the hub does not load
 `crystal-data.js`.
 
-**`/tarot/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
+**`/tarot/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
 `account-core.js` → `account.js` → `archive-decks.js` → `tarot-readings.js` →
-`tarot-reference.js` → `birth-lore.js` → `deck-archive.js` → `tarot.js` →
-`mobile-sections.js`.
+`tarot-reference.js` → `birth-lore.js` → `deck-archive.js` → `tarot.js`.
 
-**`/sky/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
+**`/sky/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
 `account-core.js` → `account.js` → `birthday-insights.js` →
 `vendor/astronomy-engine/astronomy.browser.min.js` → `natal-engine.js` →
 `daily-horoscope-engine.js` → `daily-horoscope.js` → `birth-lore.js` →
 `birth-profile.js` → `natal-room.js` → `sky-calendar-engine.js` →
-`sky-calendar-text.js` → `sky-calendar.js` → `mobile-sections.js`.
+`sky-calendar-text.js` → `sky-calendar.js`.
 The three `sky-calendar-*` files sit after the `?reading=` opener's inline block, which is
 harmless: that block only adds a listener, and `sky-calendar.js` registers its room before the
 first `ishtar-account-change` fires.
 
-**`/charts/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
+**`/charts/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
 `account-core.js` → `account.js` → `newsletter.js` → `birthday-insights.js` →
 `birthplace-search.js` → `vendor/astronomy-engine/astronomy.browser.min.js` →
 `natal-engine.js` → `chart-rooms.js` → `natal-chart.js` → `relationship-charts-engine.js` →
@@ -117,35 +121,33 @@ first `ishtar-account-change` fires.
 `chart-in-time.js` → `classical-engine.js` → `chart-depth-engine.js` →
 `horary-engine.js` → `horary-text.js` → `horary-chart.js` → `horary.js` →
 `birth-lore.js` → `birth-profile.js` → `birth-form.js` → `chart-depth.js` →
-`natal-room.js` → `mobile-sections.js`.
+`natal-room.js`.
 
-**`/eastern/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
+**`/eastern/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
 `account-core.js` → `account.js` → `newsletter.js` → `birthday-insights.js` →
 `birthplace-search.js` → `vendor/astronomy-engine/astronomy.browser.min.js` →
 `natal-engine.js` → `chart-rooms.js` → `jyotish-engine.js` → `jyotish-text.js` →
 `jyotish-chart.js` → `jyotish.js` → `birth-lore.js` → `birth-profile.js` →
-`birth-form.js` → `natal-room.js` → `chinese-year.js` → `chinese-room.js` →
-`mobile-sections.js`.
+`birth-form.js` → `natal-room.js` → `chinese-year.js` → `chinese-room.js`.
 
-**`/numerology/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
+**`/numerology/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
 `account-core.js` → `account.js` → `newsletter.js` → `birthday-insights.js` →
 `birthplace-search.js` → `vendor/astronomy-engine/astronomy.browser.min.js` →
 `natal-engine.js` → `numerology-engine.js` → `birth-lore.js` → `birth-profile.js` →
-`birth-form.js` → `numerology.js` → `mobile-sections.js`.
+`birth-form.js` → `numerology.js`.
 
-**`/divination/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
+**`/divination/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
 `account-core.js` → `account.js` → `divination-data.js` → `divination-engine.js` →
-`divination-art.js` → `playing-cards.js` → `iching-lines.js` → `divination.js` → `mobile-sections.js`.
+`divination-art.js` → `playing-cards.js` → `iching-lines.js` → `divination.js`.
 
-**`/crystals/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
+**`/crystals/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
 `account-core.js` → `account.js` → `birthday-insights.js` →
 `vendor/astronomy-engine/astronomy.browser.min.js` → `natal-engine.js` →
-`birth-lore.js` → `birth-profile.js` → `crystal-data.js` → `crystals.js` →
-`mobile-sections.js`. No `birth-form.js` or `birthplace-search.js` — "Your stones"
+`birth-lore.js` → `birth-profile.js` → `crystal-data.js` → `crystals.js`. No `birth-form.js` or `birthplace-search.js` — "Your stones"
 reads the birth profile set elsewhere, it does not collect one itself.
 
-**`/account/`:** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
-`account-core.js` → `account.js` → `mobile-sections.js`. No room module, no
+**`/account/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
+`account-core.js` → `account.js`. No room module, no
 `birth-lore.js`/`birth-profile.js` — the journal and preferences panels need none of
 the reading engines.
 

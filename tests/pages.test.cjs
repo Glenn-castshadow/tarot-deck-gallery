@@ -178,6 +178,11 @@ for (const file of pages()) {
     assert.ok(account > mount, 'account.js loads before SiteShell.mount(...)');
   });
 
+  if (scripts.includes('mobile-sections.js')) test(`${name}: sections fold before the room scripts load`, () => {
+    assert.equal(at('mobile-sections.js'), at('site-shell.js') + 1);
+    assert.ok(html.indexOf('mobile-sections.js?') > html.indexOf('SiteShell.mount('), 'folds use the shell marks');
+  });
+
   test(`${name}: rooms.js loads before account.js`, () => {
     assert.ok(at('rooms.js') >= 0, 'rooms.js is missing');
     assert.ok(at('account.js') >= 0, 'account.js is missing');

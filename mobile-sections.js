@@ -197,8 +197,21 @@ window.MobileSections = (() => {
       for (const fold of folds) fold.lastElementChild.hidden = false;
     });
     window.addEventListener('afterprint', () => {for (const fold of folds) apply(fold);});
-    followHash();
     refreshReturn();
+    document.documentElement.classList.add('is-folded');   // ends the wait in mobile-sections.css
+    // This runs before the room scripts, so the page never paints unfolded and then jumps. What they
+    // render, and any #link into it, is handled once they have all run.
+    const settle = () => {
+      enhance();
+      // birth-form.js asks for its fold to start open when there is no saved birthday.
+      for (const el of document.querySelectorAll('[data-fold-open]')) {
+        const fold = el.closest('.mobile-fold');
+        if (fold) setOpen(fold, true);
+      }
+      followHash();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', settle, {once: true});
+    else settle();
   }
   return {init, enhance, reveal};
 })();

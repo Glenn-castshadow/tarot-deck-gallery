@@ -119,6 +119,7 @@ function renderPage({url, section, title, description, image, crumbs, body}) {
     <link rel="canonical" href="${SITE + url}">
     <link rel="preload" href="/assets/fonts/dm-sans-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/assets/fonts/playfair-display-latin-600-800.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/celestial-hero-900.webp" as="image" type="image/webp" media="(max-width: 700px)">
     <link rel="stylesheet" href="/assets/fonts/fonts.css?v=1">
     ${stylesheetLinks()}
     <script type="application/ld+json">${jsonLd({url, title: fullTitle, description, image, crumbs})}</script>
@@ -324,8 +325,44 @@ ${urls.map(url => `  <url>\n    <loc>${SITE}${url}</loc>\n    <lastmod>${LASTMOD
   return [...pages.map(({file, html}) => ({file, html})), {file: 'sitemap.xml', html: sitemap}];
 }
 
+// The hand-written pages carry the same header, nav, footer and notice as static HTML inside their
+// [data-shell] targets. When a script added them, the page painted first and then jumped.
+const SHELL_PAGES = {hub: 'index.html', tarot: 'tarot/index.html', sky: 'sky/index.html', charts: 'charts/index.html',
+  eastern: 'eastern/index.html', numerology: 'numerology/index.html', divination: 'divination/index.html',
+  crystals: 'crystals/index.html', account: 'account/index.html'};
+
+// SiteShell.collectSections for a file: folds with an id that are not inside another fold.
+function foldSections(html) {
+  const found = [];
+  let inside = 0;
+  for (const tag of html.matchAll(/<([a-z]+)\b[^>]*\sdata-fold="([^"]*)"[^>]*>/g)) {
+    if (tag.index < inside) continue;
+    let depth = 0;
+    for (const t of html.slice(tag.index).matchAll(new RegExp(`<(/?)${tag[1]}\\b`, 'g'))) {
+      depth += t[1] ? -1 : 1;
+      if (!depth) { inside = tag.index + t.index; break; }
+    }
+    const id = tag[0].match(/\sid="([^"]+)"/);
+    if (id) found.push({id: id[1], label: tag[2].replace(/&amp;/g, '&')});
+  }
+  return found;
+}
+
+function shellPages() {
+  return Object.entries(SHELL_PAGES).map(([page, file]) => {
+    let html = read(file).replace(/\r\n/g, '\n');
+    const parts = SiteShell.render({page, variant: page === 'hub' ? 'hero' : 'compact', sections: foldSections(html)});
+    for (const [name, content] of Object.entries(parts)) {
+      const target = new RegExp(`<div data-shell="${name}">(?:</div>(?!<!-- /shell)|[\\s\\S]*?</div><!-- /shell ${name} -->)`);
+      if (!target.test(html)) throw new Error(`${file} has no [data-shell="${name}"]`);
+      html = html.replace(target, () => `<div data-shell="${name}">${content}</div><!-- /shell ${name} -->`);
+    }
+    return {file, html};
+  });
+}
+
 function stale() {
-  return allFiles().filter(({file, html}) => {
+  return [...allFiles(), ...shellPages()].filter(({file, html}) => {
     const target = path.join(ROOT, file);
     return !fs.existsSync(target) || fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n') !== html;
   }).map(({file}) => file);
@@ -337,7 +374,7 @@ if (require.main === module) {
     if (files.length) { console.error(`stale or missing (${files.length}):\n${files.join('\n')}`); process.exit(1); }
     console.log('reference pages are current');
   } else {
-    const files = allFiles();
+    const files = [...allFiles(), ...shellPages()];
     for (const {file, html} of files) {
       const target = path.join(ROOT, file);
       fs.mkdirSync(path.dirname(target), {recursive: true});
@@ -349,4 +386,4 @@ if (require.main === module) {
 
 module.exports = {SITE, LASTMOD, ROOT, esc, clip, read, catalogue, renderPage,
   TarotReference, BirthLore, DivinationData, IChingLines, CrystalData, cardUrl, pager, cardPages, hexagramUrl, hexagramPages,
-  signPages, crystalUrl, crystalPages, allFiles, stale};
+  signPages, crystalUrl, crystalPages, allFiles, foldSections, shellPages, stale};

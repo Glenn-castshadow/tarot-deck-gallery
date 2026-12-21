@@ -52,6 +52,19 @@ test('the compact header can demote its title so a generated page owns the h1', 
   assert.match(SiteShell.render({page: 'tarot', variant: 'compact'}).header, /<h1>Tarot<\/h1>/);
 });
 
+test('the pages carry the shell as static HTML, with the sections the browser would collect', () => {
+  const build = require('../tools/build_reference_pages.cjs');
+  const html = '<div id="room" data-fold="Birth sky"><div><form id="f" data-fold="Birth details"></form></div></div><section id="b" data-fold="Cards &amp; runes"></section><p data-fold="No id"></p>';
+  assert.deepEqual(build.foldSections(html), [{id: 'room', label: 'Birth sky'}, {id: 'b', label: 'Cards & runes'}]);
+  const pages = build.shellPages();
+  assert.equal(pages.length, 9);
+  for (const {file, html} of pages) {
+    assert.equal(build.read(file).replace(/\r\n/g, '\n'), html, `${file} is stale: run node tools/build_reference_pages.cjs`);
+    assert.equal((html.match(/id="account-button"/g) || []).length, 1, file);
+    assert.equal((html.match(/id="content"/g) || []).length, 1, file);
+  }
+});
+
 test('the footer links the reference indexes and the crystal library', () => {
   const {footer} = SiteShell.render({page: 'sky', variant: 'compact'});
   for (const href of ['/tarot/cards/', '/sky/signs/', '/divination/i-ching/', '/crystals/#crystal-library', '/about.html', '/about.html#contact', '/privacy.html']) {
@@ -71,7 +84,7 @@ test('the hero lotus animates, and the static logo comes back on every failure p
     return el;
   };
   let playResult;
-  const setup = ({reduce = false, play = Promise.resolve()} = {}) => {
+  const setup = ({reduce = false, play = Promise.resolve(), connection} = {}) => {
     playResult = play;
     const timers = [];
     const lockup = make('div');
@@ -79,7 +92,7 @@ test('the hero lotus animates, and the static logo comes back on every failure p
     img.alt = 'Ishtar Insights lotus logo';
     img.ownerDocument = {createElement: make};
     lockup.appendChild(img);
-    const win = {matchMedia: () => ({matches: reduce}), setTimeout: f => timers.push(f)};
+    const win = {navigator: {connection}, matchMedia: () => ({matches: reduce}), setTimeout: f => timers.push(f)};
     const video = SiteShell.animateHeroLogo(img, win);
     return {lockup, img, video, timers};
   };
@@ -89,6 +102,9 @@ test('the hero lotus animates, and the static logo comes back on every failure p
   const reduced = setup({reduce: true});
   assert.equal(reduced.video, null);
   assert.equal(shown(reduced), 'img', 'reduced motion keeps the static logo');
+
+  for (const connection of [{saveData: true}, {effectiveType: '3g'}, {effectiveType: 'slow-2g'}]) assert.equal(setup({connection}).video, null, 'a slow or metered connection skips the download');
+  assert.equal(shown(setup({connection: {effectiveType: '4g'}})), 'video');
 
   const ok = setup();
   assert.equal(shown(ok), 'video');
