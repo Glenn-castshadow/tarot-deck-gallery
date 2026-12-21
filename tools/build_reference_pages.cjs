@@ -267,8 +267,8 @@ function signPages() {
         <p class="ref-cta"><a class="ref-button" href="/charts/#birthday-room">Find your rising sign with a birth chart</a>${shareButton}</p>
         ${pager(near(i - 1), near(i + 1))}`;
     return {file: `sky/signs/${slug}/index.html`, url: url(sign), html: renderPage({url: url(sign), section: 'sky',
-      title: `${sign.name} zodiac sign: dates, element and ruler`,
-      description: clip(`${sign.name}, ${range(i)}. ${sign.element} sign, ${sign.modality.toLowerCase()}, ruled by ${sign.ruler}. ${sign.horoscope}`),
+      title: `${sign.name} horoscope today, plus dates, element and ruler`,
+      description: clip(`Today's ${sign.name} horoscope, written each day from the calculated sky. ${range(i)}: a ${sign.modality.toLowerCase()} ${sign.element.toLowerCase()} sign ruled by ${/^(Sun|Moon)$/.test(sign.ruler) ? 'the ' : ''}${sign.ruler.replace(' · ', ' and ')}.`),
       image: {src: `/assets/newsletter/signs/${slug}.jpg`, width: 1200, height: 520}, crumbs: [...crumbsBase, {name: sign.name, url: url(sign)}], body, script: '<script src="/sign-today.js?v=1"></script>'})};
   });
   const indexBody = `<header><p class="ref-kicker">12 signs</p><h1>The zodiac signs</h1><p class="ref-keywords">Dates, element, modality and ruler for each sign, with a link to today's horoscope.</p></header>

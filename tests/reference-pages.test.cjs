@@ -105,6 +105,18 @@ test('every hexagram page has one h1 and a unique title', () => {
   }
 });
 
+test('every sign page names today\'s horoscope in its title and description, uncut', () => {
+  const pages = B.signPages().slice(1);
+  assert.equal(pages.length, 12);
+  for (const {file, html} of pages) {
+    const sign = html.match(/data-sign-today="(\w+)"/)[1];
+    assert.match(html.match(/<title>(.*?)<\/title>/)[1], new RegExp(`^${sign} horoscope today`, 'i'), file);
+    const description = html.match(/name="description" content="([^"]*)"/)[1];
+    assert.match(description, new RegExp(`${sign} horoscope`, 'i'), file);
+    assert.doesNotMatch(description, /…/, file);
+  }
+});
+
 test('every page title fits a search result once the site suffix is removed', () => {
   for (const {file, html} of B.allFiles()) {
     if (file === 'sitemap.xml') continue;
