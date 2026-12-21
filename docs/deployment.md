@@ -1,5 +1,22 @@
 # VPS deployment
 
+## 2026-12-21 Newsletter signup closed while sending is suspended
+
+Deployed `e702d1a` at Glenn's request ("Hide the newsletter signup"; "Commit, publish and push to GitHub").
+**Static only.** The signup fields on `/charts/`, `/eastern/` and `/numerology/` are hidden, and the account page
+shows its newsletter toggle only to a subscriber, who can still leave. Existing signups and the API are unchanged,
+so a direct request to `/api/newsletter/subscribe` is still accepted. How to reopen: `docs/NEWSLETTER.md`.
+
+**Release.** `/opt/tarot-game/releases/20261221-newsletter-closed-e702d1a`, a `cp -al` copy of
+`20261221-review-fixes-33dfc5e`: 5 files replaced. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-review-fixes-33dfc5e /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `account.js?v=newsletter-closed-1` on `/account/` only; the changed line runs nowhere else, so the
+other pages keep `pages-5`.
+
+**Validation.** Suite 768 of 768 (1 new). The live files matched the previous commit before the switch and the new
+one after it. The account page was checked with simulated account replies, not a real sign-in.
+
 ## 2026-12-21 Review fixes: current page in the nav, link contrast, chart labels, tarot save button, search metadata
 
 Deployed `33dfc5e` at Glenn's request ("Make the fixes"; "Commit and deploy"). **Static only.**
