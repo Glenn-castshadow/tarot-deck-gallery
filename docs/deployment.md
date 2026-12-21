@@ -1,5 +1,24 @@
 # VPS deployment
 
+## 2026-12-21 Today's horoscope on the sign pages
+
+Deployed `fcc0587` at Glenn's request ("Add today's horoscope to the sign pages next"; "Commit, publish and push to
+GitHub"). Static files only.
+
+- Each `/sky/signs/<sign>/` page shows that sign's reading for the visitor's local date under its name, from the same
+  `/sky/daily/<day>.json` the home and Sky pages use (`sign-today.js`; see `docs/DAILY-HOROSCOPE.md`).
+- With no reading for the day, the page points to the Sky page and hides the credit line.
+
+**Release.** `/opt/tarot-game/releases/20261221-sign-horoscopes-fcc0587`, a `cp -al` copy of
+`20261221-header-priority-5388ca7` with 258 files replaced and `sign-today.js` added. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-header-priority-5388ca7 /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `sign-today.js?v=1`, `reference-pages.css?v=4` (which is why every reference page changed).
+
+**Validation.** Suite 779 of 779. All 259 served files match the commit; the previous release was confirmed untouched.
+On the live site all twelve pages at phone size, and Leo on desktop, showed the reading in that day's file with no
+layout shift, overflow or script errors. Not checked: a real phone or Safari.
+
 ## 2026-12-21 Faster phone pages, and HTTP/2 for the whole server
 
 Deployed `ce66bd6`, then `5388ca7`, at Glenn's request ("Speed up the phone loading next"; "Publish the phone changes
