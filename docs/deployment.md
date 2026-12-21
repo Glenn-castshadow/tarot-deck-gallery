@@ -1,5 +1,21 @@
 # VPS deployment
 
+## 2026-12-21 Horoscope in the sign page titles
+
+Deployed `7f0c3dd` at Glenn's request ("Add the horoscope to the sign page titles next"; "Commit, publish and push to
+GitHub"). Only the twelve `/sky/signs/<sign>/` pages changed.
+
+- Title: "Leo horoscope today, plus dates, element and ruler". The description leads with today's horoscope, then the
+  dates, modality, element and ruler, and is never cut short. Both come from `signPages()` in
+  `tools/build_reference_pages.cjs`; a test in `tests/reference-pages.test.cjs` holds them to it.
+
+**Release.** `/opt/tarot-game/releases/20261221-sign-titles-7f0c3dd`, a `cp -al` copy of
+`20261221-scroll-to-reading-3fc932c` with 12 files replaced. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-scroll-to-reading-3fc932c /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Validation.** Suite 790 of 790. All 12 served files match the commit; the previous release was confirmed untouched. On
+the live site each page's title matches its preview title, structured data and share button, and its reading loads.
+
 ## 2026-12-21 Buttons scroll to the reading they draw
 
 Deployed `3fc932c` at Glenn's request (he reported that **Read my sky** left the page at the form; "Commit, publish and
