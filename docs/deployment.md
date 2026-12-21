@@ -1,5 +1,32 @@
 # VPS deployment
 
+## 2026-12-21 Review fixes: current page in the nav, link contrast, chart labels, tarot save button, search metadata
+
+Deployed `33dfc5e` at Glenn's request ("Make the fixes"; "Commit and deploy"). **Static only.**
+
+- `site-shell.css`: the current page has a tinted, outlined pill in the nav; `aria-current` had no style before.
+- `daily-horoscope.css`: links in the daily reading are gold. "The Moon right now" was the browser's default blue
+  on dark teal, 1.62:1.
+- Natal placements table: ASC, MC, DSC and IC are set at 12px so they no longer run into the names beside them.
+- Tarot: the save button is drawn once a card is turned over (daily card or spread), clear of the tilted deck.
+- `/sky/` title and description name the daily horoscope; the footer links the crystal library; `LASTMOD` is
+  2026-12-21; reference pages rebuilt.
+
+**Release.** `/opt/tarot-game/releases/20261221-review-fixes-33dfc5e`, a `cp -al` copy of
+`20261203-daily-claude-628c4c7`: 274 files replaced, none added. The tar held file entries only, written from Git
+blobs, so `tar --unlink-first` had no directory entries to fail on. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261203-daily-claude-628c4c7 /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `site-shell.css?v=10` (266 pages), `site-shell.js?v=24` (9), `daily-horoscope.css?v=4`,
+`celestial-room.css?v=angle-labels-1`, `natal-chart.js?v=angle-labels-1`, `tarot.js?v=11`,
+`tarot-readings.css?v=5`.
+
+**Validation.** Suite 767 of 767; `build_reference_pages.cjs --check` current. All 274 served files match the
+commit; the previous release was confirmed untouched. Before the switch 272 of the 274 live files matched
+`cc02611`; `tarot.js` and `tarot-readings.css` differed only by CRLF line endings. `/api/health/` 200. The five
+fixes were checked in Chromium on the live site. Not checked: Safari, a real phone, a screen reader, and saving a
+reading while signed in.
+
 ## 2026-12-03 Daily horoscope written by Claude; the reading on the home page
 
 Deployed `628c4c7` at Glenn's request ("the daily horoscope needs to be exposed better on the home page, and
