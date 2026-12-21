@@ -1,5 +1,21 @@
 # VPS deployment
 
+## 2026-12-21 Google Search Console
+
+Deployed `58bc6a8` at Glenn's request ("Set up Google Search Console next"). One file added; no page changed.
+
+- Property `https://ishtarinsights.com/` (URL prefix), in the Castshadow Google account that also holds Odd Seam and
+  Whiskey Scene. Reports: <https://search.google.com/search-console?resource_id=https://ishtarinsights.com/>.
+- Ownership is proven by `google587b774a7053900d.html` at the site root. **Keep it published**: Google rechecks it. A test
+  in `tests/pages.test.cjs` fails if it goes missing.
+- `sitemap.xml` submitted and read the same day: status Success, 267 pages found.
+
+**Release.** `/opt/tarot-game/releases/20261221-search-console-58bc6a8`, a `cp -al` copy of
+`20261221-sign-titles-7f0c3dd` with that file added. Rolling back removes the file, so put it back afterwards. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-sign-titles-7f0c3dd /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Validation.** Suite 791 of 791; the served file matches the commit; the previous release was confirmed untouched.
+
 ## 2026-12-21 Horoscope in the sign page titles
 
 Deployed `7f0c3dd` at Glenn's request ("Add the horoscope to the sign page titles next"; "Commit, publish and push to
