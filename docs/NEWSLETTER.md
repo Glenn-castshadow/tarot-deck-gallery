@@ -118,6 +118,11 @@ Mailchimp; piece 3 reads the file this produces.
   blocks passed the code checks first time, 262 s. Proofreader: 7 of 7 planted errors caught (weekday, sector,
   planet, Moon direction, a promise, medical advice, a doom sentence), each reason naming the sentence; 14 of 14
   real blocks passed with one hyphen corrected, 84 s. One week only.
+- **Measured 2026-12-21, longer and more varied brief, same week.** 266 to 299 words a sign, 394 s to write, 98 s to
+  proofread. Six-word phrases shared by three or more signs: 30 before, 24 after, and the most common went from 12
+  signs to 9. The proofreader failed three signs for saying the Moon starts waning on Monday; the brief now rules
+  that out, and the rewritten signs passed. `weekly-prose.ps1` repeats write and proofread up to three times, since
+  one failed sign stops the issue.
 - **Measured 2026-09-18, with Glimmer and Qwen.** Writer: 39 of 42 blocks pass the code checks first time, 42 of 42 written, five to
   eight minutes a week. Proofreader: 6 of 6 seeded errors caught, 12 of 12 readings with a real error caught,
   0 of 49 clean blocks failed, six to eight minutes a week. The code checks exist because the first run passed
