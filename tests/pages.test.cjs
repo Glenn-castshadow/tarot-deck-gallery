@@ -203,6 +203,18 @@ for (const file of pages()) {
   });
 }
 
+// Sending is suspended (docs/NEWSLETTER.md). Delete this test when signup reopens.
+test('newsletter signup is closed on every page that carries the form', () => {
+  const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  for (const page of ['charts', 'eastern', 'numerology']) {
+    // The fields sit inside the form on /charts/ and outside it on the other two, so check the fields.
+    const closed = read(`${page}/index.html`).match(/<div hidden data-newsletter-closed>([\s\S]*?)<\/div>/);
+    assert.ok(closed, page);
+    for (const id of ['newsletter-email', 'newsletter-consent', 'newsletter-join', 'newsletter-status']) assert.ok(closed[1].includes(`id="${id}"`), `${page} ${id}`);
+  }
+  assert.match(read('account/index.html'), /<article class="account-card" hidden><h3>Newsletter<\/h3>/);
+});
+
 test('newsletter privacy names the delivery provider and what is shared', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'newsletter-privacy.html'), 'utf8');
   assert.match(html, /Mailchimp/);

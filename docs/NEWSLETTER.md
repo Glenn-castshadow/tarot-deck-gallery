@@ -125,6 +125,12 @@ based on astrological signs or predictions" and allows only educational astrolog
 Mailchimp warned that repeat violations can suspend the account, so `weekly-prose.ps1` no longer passes `--send`.
 The Sunday job still builds and drafts. Do not send a per-sign weekly reading through Mailchimp again.
 
+**Signup is closed since 2026-12-21 (Glenn's decision), because nothing is being sent.** The fields on `/charts/`,
+`/eastern/` and `/numerology/` sit in `<div hidden data-newsletter-closed>`, and the account page shows its
+newsletter card only to someone already subscribed, so they can leave. The API and existing signups are unchanged.
+To reopen: remove the three wrappers, remove the `.hidden` line in `account.js` `render` and the `hidden` on the card
+in `account/index.html`, rekey `account.js`, and delete the "signup is closed" test in `tests/pages.test.cjs`.
+
 **Sending was unattended from 2026-09-21 to 2026-09-27 (Glenn's decision).** The original design said "nothing in this repo can
 send or schedule a campaign; Glenn sends, in Mailchimp", and the spec above still reads that way. It is no longer
 true: `draft_campaign --send` sends to the whole audience, and the Sunday job passes it. Mailchimp's own

@@ -62,7 +62,8 @@
             <p id="birth-save-status" class="birth-save-status" role="status" hidden></p>
           </form>
           <div id="birthday-output" class="birthday-output" aria-live="polite" data-room="natal"></div>
-          <form id="newsletter-form" class="birthday-form" aria-label="Optional newsletter signup">
+          <!-- Signup is closed while newsletter sending is suspended: docs/NEWSLETTER.md. -->
+          <div hidden data-newsletter-closed><form id="newsletter-form" class="birthday-form" aria-label="Optional newsletter signup">
             <fieldset class="newsletter-signup">
               <legend>Stay in the circle <small>optional</small></legend>
               <label for="newsletter-email">Email address</label>
@@ -74,7 +75,7 @@
               <button id="newsletter-join" form="newsletter-form" type="submit">Join the newsletter</button>
             </fieldset>
             <p id="newsletter-status" role="status" aria-live="polite" hidden></p>
-          </form>
+          </form></div>
         </div>
         <section id="astrocartography-room" class="astrocartography-room" aria-labelledby="acg-title" data-fold="Astrocartography" data-fold-key="world" data-fold-subtitle="Explore your sky across the world"></section>
         <section id="celestial-extras" class="celestial-extras" aria-label="Transits, relationship chart and Four Pillars" data-fold="More astrology charts" data-fold-key="charts" data-fold-subtitle="Sky today · two skies · Four Pillars" data-room="synastry composite davison bazi"></section>
