@@ -120,7 +120,7 @@
         place = selection; chosen = true;
         if (wasToday) dateInput.value = dateIn(place.timeZone, clock());
       }
-      else if (placeInput.value.trim() !== place.label) { status.textContent = `Choose a city from the list. Still showing ${place.label}.`; }
+      else if (placeInput.value.trim() !== place.label) { status.textContent = `Choose a city from the list. Still showing ${place.label}.`; return; }
       draw();
     });
     dateInput.addEventListener('change', draw);

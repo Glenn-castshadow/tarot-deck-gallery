@@ -45,6 +45,14 @@ the page and only `mobile-sections.css` hides the later ones, so desktop, print 
 Showing more moves focus to the first new item. `showItem(item)` opens a list as far as an item that is about to take
 focus, as when the card viewer closes on a card further down.
 
+## Buttons that draw a reading
+
+At every screen size, a button that draws a reading below itself scrolls to it. `RESULTS` in `mobile-sections.js` lists
+each button or form with the place its reading appears; add a line there for a new one. The page moves only once that
+place has changed, so a form that shows an error next to its fields stays put. Tabs, filters and the deck chooser are
+left out, because people press those several times in a row; the Chart in time tabs are in, because the place form sits
+between them and the chart.
+
 ## Verification
 
 - Compared the same 390px page with a saved profile: initial document height

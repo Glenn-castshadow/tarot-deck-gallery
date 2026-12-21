@@ -154,6 +154,45 @@ window.MobileSections = (() => {
     lists.get(grid).shown = Array.from(grid.children).indexOf(item) + 1;
     drawList(grid);
   }
+  // Buttons that draw a reading somewhere below them, and where it appears. Used at every screen size.
+  const RESULTS = [
+    ['#birthday-form', '.birthday-output'],
+    ['#cx-partner-form, [data-cx-sample]', '.cx-view:not([hidden]) [id$="-output"]'],
+    ['#cit-place-form, [data-cit-place-reset], [data-cit-sample], [data-cit-tab]', '.cit-view:not([hidden])'],
+    ['#ho-question-form', '#ho-question-output'],
+    ['#ho-elect-form', '#ho-elect-output'],
+    ['[data-jy-sample]', '.jy-view:not([hidden])'],
+    ['#num-name-form', '#num-name-results'],
+    ['#num-pair-form', '#num-pair-results'],
+    ['#ph-form', '#ph-output'],
+    ['[data-dv-draw]', '.dv-output'],
+    ['#bo-homer-form, #bo-homer-roll', '#bo-homer-output'],
+    ['#bo-virgil-form', '#bo-virgil-output'],
+    ['#draw-reading', '#reading-output']
+  ];
+  let resultWatch;
+  // Runs before the button's own handler, then waits for the result to change: a form that only
+  // shows an error next to its fields leaves the page where it is.
+  function followResult(event) {
+    const el = event.type === 'submit' ? event.target : event.target.closest('button[type="button"], #draw-reading');
+    const selector = el && RESULTS.find(([triggers]) => el.matches(triggers))?.[1];
+    if (!selector) return;
+    resultWatch?.disconnect();
+    const watch = resultWatch = new MutationObserver(records => {
+      const result = document.querySelector(selector);
+      if (!result?.offsetHeight || !records.some(record => result.contains(record.target))) return;
+      watch.disconnect();
+      // Horary draws a placeholder first; by now the full chart is in and the page has its height.
+      setTimeout(() => {
+        if (document.querySelector('dialog[open]')) return;
+        const nav = document.querySelector('.page-nav');   // it stays at the top on wide screens only
+        const cover = getComputedStyle(nav).position === 'sticky' ? nav.offsetHeight : 0;
+        window.scrollTo({top: window.scrollY + result.getBoundingClientRect().top - cover - 20});
+      }, 100);
+    });
+    watch.observe(document.querySelector('main'), {subtree: true, childList: true, attributes: true, attributeFilter: ['hidden']});
+    setTimeout(() => watch.disconnect(), 8000);
+  }
   function hashTarget(hash = location.hash) {
     if (!hash) return null;
     try { return document.getElementById(decodeURIComponent(hash.slice(1))) ||
@@ -211,6 +250,8 @@ window.MobileSections = (() => {
       }
       refreshReturn();
     });
+    document.addEventListener('submit', followResult, true);
+    document.addEventListener('click', followResult, true);
     document.addEventListener('click', event => {
       if (event.target.closest('[data-acg-birth],[data-cx-birth]')) reveal(document.querySelector('#birthday-input'));
       const link = event.target.closest('a[href^="#"]');

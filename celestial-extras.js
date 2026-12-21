@@ -233,7 +233,8 @@ const CelestialExtras = (() => {
       const view = {'#cx-transits':'transits','#cx-synastry':'synastry','#cx-bazi':'bazi'}[location.hash];
       if (!view) return;
       selectTab(view);
-      requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));
+      // The chosen view, not the top of the section: on a phone the tabs above it fill most of the screen.
+      requestAnimationFrame(()=>$(location.hash).scrollIntoView({block:'start',behavior:'instant'}));
     }
     window.addEventListener('hashchange',followChartLink);
     profileStatus();renderActive();followChartLink();
