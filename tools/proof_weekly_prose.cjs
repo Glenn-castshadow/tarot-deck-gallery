@@ -1,23 +1,24 @@
 #!/usr/bin/env node
-/* Proofreads the week's newsletter text with the second local model (Qwen): passes or fails each
-   block against the facts it was written from, and applies small corrections. Design:
+/* Proofreads the week's newsletter text with a second Claude model (local Qwen until 2026-12-21):
+   passes or fails each block against the facts it was written from, and applies small corrections.
+   Design:
    docs/superpowers/specs/2026-09-18-newsletter-weekly-reading-design.md.
      node tools/proof_weekly_prose.cjs [--week YYYY-MM-DD]
-        [--endpoint http://127.0.0.1:8088/v1] [--model qwen3.8-27b-local] [--out output/weekly-prose]
-   Refuses to run unless the served model alias equals --model, so the writer never marks its own work. */
+        [--model sonnet] [--out output/weekly-prose]
+   Refuses to run when --model is the model that wrote the week, so the writer never marks its own work. */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const engine = require('../daily-horoscope-engine.js');
-const {servedAlias, complete, PLANETS} = require('./write_daily_prose.cjs');
+const {askClaude, PLANETS} = require('./write_daily_prose.cjs');
 const {validateSign, validateOverview, validateSubjects, parseSubjects, nextMonday} = require('./write_weekly_prose.cjs');
 
 const MAX_EDIT_SHARE = 0.08;   // of the original's word count
 
 // The words a spelling or grammar fix never needs to touch. A correction must leave every one of
-// them in place and in the same ORDER; otherwise it may have changed a fact, and Glimmer's text
-// stands. Order, not count: swapping Thursday with Sunday keeps every count and moves an event two
+// them in place and in the same ORDER; otherwise it may have changed a fact, and the writer's
+// text stands. Order, not count: swapping Thursday with Sunday keeps every count and moves an event two
 // days. This is a tripwire, not a proof: it cannot see every way a sentence's meaning can change,
 // which is why a correction must also pass the validator and stay inside MAX_EDIT_SHARE.
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -95,44 +96,47 @@ function suggest(week, o, b, text, why) {
 }
 
 function parseArgs(argv, today = new Date().toISOString().slice(0, 10)) {
-  const o = {week: null, endpoint: 'http://127.0.0.1:8088/v1', model: 'qwen3.8-27b-local', out: 'output/weekly-prose'};
+  const o = {week: null, model: 'sonnet', out: 'output/weekly-prose'};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (['--week', '--endpoint', '--model', '--out'].includes(a)) o[a.slice(2)] = argv[++i];
+    if (['--week', '--model', '--out'].includes(a)) o[a.slice(2)] = argv[++i];
     else throw new Error(`unknown argument ${a}`);
   }
+  // The model name reaches a shell command line in askClaude.
+  if (!/^[\w.\-\[\]]+$/.test(String(o.model))) throw new Error('--model must be a plain model name');
   o.week = o.week || nextMonday(today);
   return o;
 }
 
-// `options.sheet` lets a test supply the facts; the tool itself always computes them.
+// `options` lets a test supply the facts and the replies; the tool itself computes one and asks for the other.
 async function main(argv, options = {}) {
-  const o = parseArgs(argv);
+  const o = parseArgs(argv), ask = options.ask || askClaude;
   const file = path.join(o.out, `${o.week}.json`);
   const sheet = options.sheet || engine.weekSheet(o.week);
   if (sheet.status === 'not-monday' || !fs.existsSync(file)) { console.error(`${o.week}: no week file at ${file}, or not a Monday.`); return 1; }
-  const alias = await servedAlias(o.endpoint);
-  if (alias !== o.model) { console.error(`Served model is "${alias}", not "${o.model}"; refusing to proofread.`); return 2; }
   const week = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (week.model === o.model) { console.error(`"${o.model}" wrote this week; refusing to let it proofread its own work.`); return 2; }
   week.signs = week.signs || {};
   week.proof = {model: o.model, checked: new Date().toISOString(), blocks: week.proof?.blocks || {}};
 
+  let unreachable = false;
   for (const b of blocks(week, sheet)) {
     const had = week.proof.blocks[b.key];
     if (had && had.sha === sha(b.text)) continue;   // already judged, text unchanged
     delete week.proof.blocks[b.key];
     if (week.suggested) delete week.suggested[b.key];
-    let verdict = null;
+    let verdict = null, failed = 0;
     for (let n = 1; n <= 3 && !verdict; n++) {
       try {
-        verdict = parseVerdict(await complete(o.endpoint, o.model, [
-          {role: 'system', content: JUDGE},
-          {role: 'user', content: `Block: ${b.key}\nFACTS:\n${JSON.stringify(b.facts, null, 1)}\n\nTEXT:\n${b.text}`}
-        ], {temperature: 0.2}));
+        verdict = parseVerdict(await ask(o.model, JUDGE, `Block: ${b.key}\nFACTS:\n${JSON.stringify(b.facts, null, 1)}\n\nTEXT:\n${b.text}`));
         if (!verdict) console.warn(`${o.week} ${b.key} attempt ${n}: reply was not a verdict`);
-      } catch (error) { console.warn(`${o.week} ${b.key} attempt ${n}: request failed: ${error.message}`); }
+      } catch (error) { failed++; console.warn(`${o.week} ${b.key} attempt ${n}: request failed: ${error.message}`); }
     }
-    if (!verdict) { console.error(`${o.week} ${b.key}: no verdict after 3 attempts, left unproofed`); continue; }
+    if (!verdict) {
+      console.error(`${o.week} ${b.key}: no verdict after 3 attempts, left unproofed`);
+      if (failed === 3) { unreachable = true; break; }   // logged out or over the usage limit: do not try the rest
+      continue;
+    }
 
     if (verdict.verdict === 'fail') {
       week.rejected = {...week.rejected, [b.key]: {text: b.text, reason: verdict.reason}};
@@ -165,6 +169,7 @@ async function main(argv, options = {}) {
   const current = blocks(week, sheet).filter(b => week.proof.blocks[b.key]?.verdict === 'pass' && week.proof.blocks[b.key].sha === sha(b.text)).map(b => b.key);
   const signsPassed = current.filter(k => k !== 'overview' && k !== 'subjects').length;
   console.log(`${o.week}: ${signsPassed} signs passed, overview ${current.includes('overview') ? 'passed' : 'not passed'}`);
+  if (unreachable) return 2;
   return signsPassed >= 10 && current.includes('overview') ? 0 : 3;
 }
 

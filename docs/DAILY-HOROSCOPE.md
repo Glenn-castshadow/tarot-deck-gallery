@@ -18,16 +18,19 @@ Glenn found the Glimmer readings poor: the invented scene "feels random and out 
 sky sentence read as one long run-on. Both came mostly from the old brief. Since 2026-12-03 the
 reading is written by Claude through the headless Claude Code CLI (`claude -p`) on Glenn's
 subscription login. There is no API key. This reverses the September "local model only" decision
-for the daily reading; the weekly newsletter reading still uses Glimmer and its own tools.
+for the daily reading. The weekly newsletter's writer and proofreader followed on 2026-12-21 (`docs/NEWSLETTER.md`).
 
 - **One call per day, twelve readings.** `buildPrompt(sheet, only)` sends every sign's facts and
   the Moon's phase; the reply is one JSON object keyed by lowercase sign, read by `parseReadings`
   (which tolerates a code fence or a sentence around the JSON). Seeing all twelve lets the model
   vary its own openings, which replaced the rotating opening, setting and place hints.
-- **The brief** (`RULES`, with two `EXAMPLES`): 100 to 130 words in one or two paragraphs, no
+- **The brief** (`RULES`, with two `EXAMPLES`): 160 to 200 words in two paragraphs (100 to 130 until 2026-12-21,
+  when Glenn found them "a little short"), no
   scene and no invented people or objects, at most one aspect per sentence, sector names
   paraphrased instead of repeated verbatim.
-- **`validate`** publishes 80 to 170 words, at most two paragraphs, no sentence over 30 words,
+- **Yesterday's readings** go into the prompt too, so a sign's reader does not meet the same opening,
+  Moon wording or closing task two days running.
+- **`validate`** publishes 130 to 240 words, at most two paragraphs, no sentence over 30 words,
   must mention the Moon, and then applies `commonProblems` unchanged. The verbatim sector-name
   check is gone.
 - **Retries.** Signs that fail are asked for again on their own, up to three rounds, then omitted

@@ -3,7 +3,7 @@
      node tools/review_weekly_prose.cjs [--week YYYY-MM-DD] [--out output/weekly-prose] [--accept KEY]... [--reject KEY]...
    With no --accept or --reject it only lists them, each as a word-level before and after. KEY is a
    lowercase sign, `overview` or `subjects`. An accepted text must still pass that block's code
-   validator; Glimmer's text is kept under `originals`. The guards refuse what code cannot clear,
+   validator; the writer's text is kept under `originals`. The guards refuse what code cannot clear,
    a person can. Exit codes: 0 done; 1 no week file; 7 an accepted text failed the validator. */
 'use strict';
 const fs = require('node:fs');
@@ -61,7 +61,7 @@ function main(argv, options = {}) {
   week.proof.blocks = week.proof.blocks || {};
 
   for (const key of [...o.accept, ...o.reject]) if (!suggested[key]) console.warn(`${o.week} ${key}: no suggestion is waiting.`);
-  for (const key of o.reject.filter(k => suggested[k])) { delete suggested[key]; console.log(`${o.week} ${key}: rejected; Glimmer's text stands.`); }
+  for (const key of o.reject.filter(k => suggested[k])) { delete suggested[key]; console.log(`${o.week} ${key}: rejected; the writer's text stands.`); }
   for (const key of o.accept.filter(k => suggested[k])) {
     const block = byKey[key], raw = suggested[key].text;
     const problem = block ? block.check(raw) : 'the block is no longer in the issue (you can still --reject it)';

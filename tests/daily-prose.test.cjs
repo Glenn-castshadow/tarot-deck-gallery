@@ -108,7 +108,7 @@ test('factSheet refuses a bad day', () => {
 const W = require('../tools/write_daily_prose.cjs');
 const SHEET = {sign: 'Aries', ruler: 'Mars', moonSector: {house: 9, name: 'your travel-and-belief sector'},
   aspects: [{planet: 'Saturn', name: 'trine', planetSector: {house: 1, name: 'your sign'}, rulerInvolved: false}], events: []};
-const GOOD = 'Discipline sits easily today. The Moon is in the part of your chart for travel and belief, in easy contact with Saturn in your own sign. The rule you set yourself last week holds without much effort, which is rare enough to notice. Nothing else in the sky leans on you.\n\nThe Moon is at first quarter, a phase that suits deciding and acting. Pick the plan you have carried longest and give it one real hour. Do not reopen the question of whether you have earned it. Book it before lunch.';
+const GOOD = 'Discipline sits easily today. The Moon is in the part of your chart for travel and belief, in easy contact with Saturn in your own sign. The rule you set yourself last week holds without much effort, which is rare enough to notice. Nothing else in the sky leans on you. That leaves room to look further ahead than usual, and to ask what the effort is for. A course, a trip or a long book all count.\n\nThe Moon is at first quarter, a phase that suits deciding and acting. Pick the plan you have carried longest and give it one real hour. Do not reopen the question of whether you have earned it. Tell one person what you have chosen, because a plan said aloud is harder to put down. If it feels smaller than you hoped, that is only what a first step looks like. Leave the rest of the list for another day. Book it before lunch.';
 
 test('validate accepts a two-paragraph reading', () => assert.equal(W.validate(GOOD, SHEET), null));
 
@@ -136,12 +136,12 @@ test('validate rejects each rule breach with a reason', () => {
   for (const [text, reason] of cases) assert.match(String(W.validate(text, SHEET)), reason, String(text).slice(0, 40));
 });
 
-test('validate publishes 80 to 170 words', () => {
+test('validate publishes 130 to 240 words', () => {
   const words = n => 'The Moon is here. ' + 'Rest a while now. '.repeat((n - 4) / 4).trim();
-  assert.equal(W.validate(words(80), SHEET), null);
-  assert.equal(W.validate(words(168), SHEET), null);
-  assert.match(W.validate(words(76), SHEET), /^76 words$/);
-  assert.match(W.validate(words(172), SHEET), /^172 words$/);
+  assert.equal(W.validate(words(132), SHEET), null);
+  assert.equal(W.validate(words(240), SHEET), null);
+  assert.match(W.validate(words(128), SHEET), /^128 words$/);
+  assert.match(W.validate(words(244), SHEET), /^244 words$/);
 });
 
 test('the brief names no sign and no planet but the Moon, asks for no scene, and its two examples are publishable', () => {
@@ -164,6 +164,9 @@ test('buildPrompt carries all twelve signs, or only the ones asked for, and leak
   assert.ok(!/\d{4}-\d{2}-\d{2}|\d{2}:\d{2}/.test(all), 'a date or time leaks to the model');
   const two = W.buildPrompt(sheet, ['aries', 'leo']);
   assert.ok(two.includes('"aries"') && two.includes('"leo"') && !two.includes('"taurus"'));
+  assert.ok(!two.includes('Yesterday'));
+  const after = W.buildPrompt(sheet, ['aries'], {aries: 'Old Aries.', leo: 'Old Leo.'});   // only the signs asked for
+  assert.ok(after.includes('Old Aries.') && !after.includes('Old Leo.'));
 });
 
 test('parseReadings reads bare JSON, fenced JSON and JSON after a preamble; garbage gives {}', () => {
@@ -188,7 +191,7 @@ test('parseArgs defaults and addDays', () => {
 
 // main() with a stubbed writer: no CLI, no network.
 const DAY = '2026-12-03', DAY_SHEET = engine.factSheet(DAY);
-const reading = sg => `Today is steady for ${sg.sign}. The Moon is in ${sg.moonSector.name.replace(/^your /, 'the part of your chart called ')}. ` + 'Keep to one task and finish it. '.repeat(12).trim();
+const reading = sg => `Today is steady for ${sg.sign}. The Moon is in ${sg.moonSector.name.replace(/^your /, 'the part of your chart called ')}. ` + 'Keep to one task and finish it. '.repeat(18).trim();
 const full = () => Object.fromEntries(DAY_SHEET.signs.map(sg => [sg.sign.toLowerCase(), reading(sg)]));
 async function withTmp(fn) {
   const tmpdir = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-prose-'));

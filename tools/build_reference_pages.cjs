@@ -77,7 +77,7 @@ function stylesheetLinks() {
     const tag = page.match(new RegExp(`<link rel="stylesheet" href="/${name.replace('.', '\\.')}\\?v=[^"]*">`));
     if (!tag) throw new Error(`divination/index.html no longer links ${name}`);
     return tag[0];
-  }).concat('<link rel="stylesheet" href="/reference-pages.css?v=5">').join('\n    ');
+  }).concat('<link rel="stylesheet" href="/reference-pages.css?v=6">').join('\n    ');
 }
 
 function jsonLd({url, title, description, image, crumbs}) {

@@ -15,26 +15,19 @@ const TIDIED = W.EXAMPLE_SIGN;
 
 function seed(dir, signText) {
   const sub = JSON.parse(W.EXAMPLE_SUBJECTS);
-  fs.writeFileSync(path.join(dir, `${WEEK}.json`), JSON.stringify({week: WEEK, generated: 'x', model: 'muse-glimmer-30b-local',
+  fs.writeFileSync(path.join(dir, `${WEEK}.json`), JSON.stringify({week: WEEK, generated: 'x', model: 'opus',
     overview: W.EXAMPLE_OVERVIEW, signs: {taurus: signText}, subjects: sub.subjects, preview: sub.preview}));
 }
 const read = dir => JSON.parse(fs.readFileSync(path.join(dir, `${WEEK}.json`), 'utf8'));
 const pass = corrected => JSON.stringify({verdict: 'pass', reason: '', corrected: corrected || ''});
-function fakeQwen(reply) {
-  return async (url, init) => {
-    if (url.includes('/props')) return {ok: true, json: async () => ({model_alias: 'qwen3.8-27b-local'})};
-    const user = JSON.parse(init.body).messages.find(m => m.role === 'user').content;
-    return {ok: true, json: async () => ({choices: [{message: {content: reply(user.match(/^Block: (\w+)/)[1])}}]})};
-  };
-}
+const fakeProofreader = reply => async (model, system, user) => reply(user.match(/^Block: (\w+)/)[1]);
 async function proofed(signText, reply, body) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-review-')), original = globalThis.fetch;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-review-'));
   try {
     seed(dir, signText);
-    globalThis.fetch = fakeQwen(reply);
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask: fakeProofreader(reply)});
     return await body(dir);
-  } finally { globalThis.fetch = original; fs.rmSync(dir, {recursive: true}); }
+  } finally { fs.rmSync(dir, {recursive: true}); }
 }
 const offerTidied = key => key === 'taurus' ? pass(TIDIED) : pass();
 
@@ -68,9 +61,8 @@ test('accepting puts the suggestion in place with a current pass, and keeps the 
     assert.deepEqual(f.proof.blocks.taurus, {verdict: 'pass', reason: '', edited: true, accepted_by: 'owner', sha: P.sha(TIDIED)});
     assert.equal(f.suggested, undefined);
     // The proofreader sees a current pass and does not send the block again.
-    const calls = []; const original = globalThis.fetch;
-    try { globalThis.fetch = fakeQwen(key => { calls.push(key); return pass(); }); await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET}); }
-    finally { globalThis.fetch = original; }
+    const calls = [];
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask: fakeProofreader(key => { calls.push(key); return pass(); })});
     assert.deepEqual(calls, []);
   });
 });
@@ -96,8 +88,7 @@ test('an accepted text must still pass the validator; if not, it stays a suggest
 test('a rewritten block drops the suggestion that was made for its old text', async () => {
   await proofed(CLUMSY, offerTidied, async dir => {
     const f = read(dir); f.signs.taurus = TIDIED.replace('better order', 'good order'); fs.writeFileSync(path.join(dir, `${WEEK}.json`), JSON.stringify(f));
-    const original = globalThis.fetch;
-    try { globalThis.fetch = fakeQwen(() => pass()); await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET}); } finally { globalThis.fetch = original; }
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask: fakeProofreader(() => pass())});
     assert.equal(read(dir).suggested?.taurus, undefined);
   });
 });

@@ -10,14 +10,14 @@ const reading = key => `This is the ${key} week, plainly said. The Sun opens the
 
 // A week file as the writer and the proofreader leave it: every block passed, sha current.
 function makeWeek(change = () => {}) {
-  const week = {week: '2026-09-21', generated: 'x', model: 'muse-glimmer-30b-local',
+  const week = {week: '2026-09-21', generated: 'x', model: 'opus',
     overview: 'The week builds slowly and then opens. The Sun is in Virgo as Monday opens.\n\nOn Saturday the Full moon arrives. Keep one task in view.',
     signs: Object.fromEntries(KEYS.map(k => [k, reading(k)])),
     subjects: ['Start the week tidy and let the middle soften', 'A second candidate subject line here', 'A third candidate subject line here'],
     preview: 'A waxing Moon for most of the week, then a Full moon on Saturday.'};
   change(week);
   const blocks = {overview: week.overview, subjects: JSON.stringify({subjects: week.subjects, preview: week.preview}), ...week.signs};
-  week.proof = {model: 'qwen3.8-27b-local', checked: 'x', blocks: Object.fromEntries(Object.entries(blocks).map(([k, t]) => [k, {verdict: 'pass', reason: '', edited: false, sha: B.sha(t)}]))};
+  week.proof = {model: 'sonnet', checked: 'x', blocks: Object.fromEntries(Object.entries(blocks).map(([k, t]) => [k, {verdict: 'pass', reason: '', edited: false, sha: B.sha(t)}]))};
   return week;
 }
 const campaign = week => { const fit = B.fitBlocks(week); return B.renderEmail(fit, {subject: B.headline(fit).subject}); };

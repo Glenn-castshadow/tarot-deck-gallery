@@ -110,19 +110,6 @@ test('commonProblems catches the future tense however it is spelled', () => {
   }
 });
 
-test('complete merges sampling overrides over its defaults', async () => {
-  const original = globalThis.fetch;
-  let sent;
-  try {
-    globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return {ok: true, json: async () => ({choices: [{message: {content: ' ok '}}]})}; };
-    assert.equal(await D.complete('http://x/v1', 'm', [{role: 'user', content: 'hi'}], {temperature: 0.2}), 'ok');
-    assert.equal(sent.temperature, 0.2);
-    assert.equal(sent.max_tokens, 2500);
-    await D.complete('http://x/v1', 'm', []);
-    assert.equal(sent.temperature, 1.0);
-  } finally { globalThis.fetch = original; }
-});
-
 const W = require('../tools/write_weekly_prose.cjs');
 
 test('each brief\'s example passes its own validator', () => {
@@ -133,12 +120,12 @@ test('each brief\'s example passes its own validator', () => {
 
 test('validateSign rejects each broken shape and fact', () => {
   const sg = W.EXAMPLE_SIGN_SHEET, ok = W.EXAMPLE_SIGN, [p1, p2] = ok.split('\n\n');
-  assert.match(W.validateSign(p1, sg), /two paragraphs/);
-  assert.match(W.validateSign(`${p1}\n\n${p2}\n\n${p2}`, sg), /two paragraphs/);
+  assert.match(W.validateSign(p1, sg), /two to 3 paragraphs/);
+  assert.match(W.validateSign(`${ok}\n\n${p2}`, sg), /two to 3 paragraphs/);
   assert.match(W.validateSign('Short.\n\nToo short.', sg), /words/);
-  assert.match(W.validateSign(`${ok} ${ok}`.replace('\n\n', ' '), sg), /words/);
+  assert.match(W.validateSign(`${ok.replaceAll('\n\n', ' ')}\n\n${ok.replaceAll('\n\n', ' ')}`, sg), /words/);
   assert.match(W.validateSign(ok.replace(/\.$/, ''), sg), /full sentence/);
-  assert.match(W.validateSign(ok.replaceAll(sg.backdrop.placements[0].sector.name, 'one corner').replaceAll(sg.events[0].sector.name, 'another corner'), sg), /no sector/);
+  assert.match(W.validateSign(ok.replaceAll(sg.backdrop.placements[0].sector.name, 'one corner').replaceAll(sg.events[0].sector.name, 'another corner').replaceAll(H.sectorNames[2], 'a third corner'), sg), /no sector/);
   assert.match(W.validateSign(ok.replaceAll('Thursday', 'one day').replaceAll('Sunday', 'another day'), sg), /no weekday/);
   assert.match(W.validateSign(ok.replace('It is lighter on Monday than it is by the weekend.', 'Jupiter matters most.'), sg), /names Jupiter/);
   assert.match(W.validateSign(ok.replace('Keep Sunday small', 'Sunday will be small'), sg), /will/);
@@ -229,24 +216,25 @@ test('nextMonday and parseArgs', () => {
   assert.equal(W.nextMonday('2026-09-22'), '2026-09-28');   // a Tuesday
   assert.equal(W.parseArgs([], '2026-09-19').week, '2026-09-21');
   const o = W.parseArgs(['--week', '2026-11-02', '--force', '--out', 'x'], '2026-09-19');
-  assert.deepEqual([o.week, o.force, o.out, o.model], ['2026-11-02', true, 'x', 'muse-glimmer-30b-local']);
+  assert.deepEqual([o.week, o.force, o.out, o.model], ['2026-11-02', true, 'x', 'opus']);
+  assert.throws(() => W.parseArgs(['--model', 'opus & del']), /plain model name/);
   assert.throws(() => W.parseArgs(['--push']), /unknown argument/);
 });
 
-const {FILLER, fakeGlimmer} = require('./helpers/weekly-fakes.cjs');
+const {FILLER, fakeWriter} = require('./helpers/weekly-fakes.cjs');
 
 async function withFake(options, run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-prose-')), original = globalThis.fetch;
-  try { globalThis.fetch = fakeGlimmer(options); return await run(dir); }
-  finally { globalThis.fetch = original; fs.rmSync(dir, {recursive: true}); }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-prose-'));
+  try { return await run(dir, fakeWriter(options)); }
+  finally { fs.rmSync(dir, {recursive: true}); }
 }
 const read = (dir, week) => JSON.parse(fs.readFileSync(path.join(dir, `${week}.json`), 'utf8'));
 
 test('the writer writes the contract file and returns 0', async () => {
-  await withFake({}, async dir => {
-    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir]), 0);
+  await withFake({}, async (dir, ask) => {
+    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir], ask), 0);
     const f = read(dir, '2026-09-21');
-    assert.deepEqual([f.week, f.model], ['2026-09-21', 'muse-glimmer-30b-local']);
+    assert.deepEqual([f.week, f.model], ['2026-09-21', 'opus']);
     assert.equal(Object.keys(f.signs).length, 12);
     assert.ok(f.signs.aries.includes('your daily-work-and-health sector'));
     assert.ok(f.overview.includes('Full moon'));
@@ -256,18 +244,17 @@ test('the writer writes the contract file and returns 0', async () => {
 });
 
 test('a week with no events still writes twelve signs', async () => {
-  await withFake({}, async dir => {
-    assert.equal(await W.main(['--week', '2026-11-02', '--out', dir]), 0);
+  await withFake({}, async (dir, ask) => {
+    assert.equal(await W.main(['--week', '2026-11-02', '--out', dir], ask), 0);
     assert.equal(Object.keys(read(dir, '2026-11-02').signs).length, 12);
   });
 });
 
 test('a block that fails three times is left out, and a re-run fills only the gaps', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-prose-')), original = globalThis.fetch;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-prose-'));
   try {
     const first = [];
-    globalThis.fetch = fakeGlimmer({fail: ['Aries', 'subjects'], calls: first});
-    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir]), 0);   // 11 signs and the overview
+    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir], fakeWriter({fail: ['Aries', 'subjects'], calls: first})), 0);   // 11 signs and the overview
     let f = read(dir, '2026-09-21');
     assert.equal('aries' in f.signs, false);
     assert.deepEqual([f.subjects, f.preview], [[], '']);
@@ -276,42 +263,48 @@ test('a block that fails three times is left out, and a re-run fills only the ga
     const taurus = f.signs.taurus;
 
     const second = [];
-    globalThis.fetch = fakeGlimmer({calls: second});
-    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir]), 0);
+    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir], fakeWriter({calls: second})), 0);
     f = read(dir, '2026-09-21');
     assert.deepEqual(second, ['Aries', 'subjects']);
     assert.equal(f.signs.taurus, taurus);
     assert.ok(f.signs.aries);
     assert.equal(f.subjects.length, 3);
-  } finally { globalThis.fetch = original; fs.rmSync(dir, {recursive: true}); }
+  } finally { fs.rmSync(dir, {recursive: true}); }
 });
 
 test('--force rewrites every block and drops the proof fields; a plain re-run keeps them', async () => {
-  await withFake({}, async dir => {
-    await W.main(['--week', '2026-09-21', '--out', dir]);
+  await withFake({}, async (dir, ask) => {
+    await W.main(['--week', '2026-09-21', '--out', dir], ask);
     const file = path.join(dir, '2026-09-21.json');
     fs.writeFileSync(file, JSON.stringify({...read(dir, '2026-09-21'), proof: {blocks: {}}, originals: {aries: 'x'}, rejected: {}, suggested: {taurus: {text: 'x', why: 'y'}}}));
-    await W.main(['--week', '2026-09-21', '--out', dir]);
+    await W.main(['--week', '2026-09-21', '--out', dir], ask);
     assert.deepEqual(read(dir, '2026-09-21').originals, {aries: 'x'});
     assert.deepEqual(read(dir, '2026-09-21').suggested, {taurus: {text: 'x', why: 'y'}});
-    await W.main(['--week', '2026-09-21', '--out', dir, '--force']);
+    await W.main(['--week', '2026-09-21', '--out', dir, '--force'], ask);
     assert.equal('proof' in read(dir, '2026-09-21'), false);
     assert.equal('originals' in read(dir, '2026-09-21'), false);
     assert.equal('suggested' in read(dir, '2026-09-21'), false);
   });
 });
 
-test('exit codes: 1 for a non-Monday, 2 for the wrong model, 3 for a weak week', async () => {
-  await withFake({}, async dir => assert.equal(await W.main(['--week', '2026-09-22', '--out', dir]), 1));
-  await withFake({alias: 'qwen3.8-27b-local'}, async dir => {
-    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir]), 2);
+test('exit codes: 1 for a non-Monday, 2 when Claude is out of reach, 3 for a weak week', async () => {
+  await withFake({}, async (dir, ask) => assert.equal(await W.main(['--week', '2026-09-22', '--out', dir], ask), 1));
+  await withFake({}, async (dir, ask) => {
+    let calls = 0;
+    const loggedOut = async () => { calls++; throw new Error('Not logged in'); };
+    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir], loggedOut), 2);
+    assert.equal(calls, 3, 'kept asking after three failed requests');
     assert.equal(fs.existsSync(path.join(dir, '2026-09-21.json')), false);
+    // Out of reach half way: what was written is kept, and the week is still not reported as done.
+    let n = 0;
+    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir], async (...a) => { if (++n > 5) throw new Error('usage limit'); return ask(...a); }), 2);
+    assert.equal(Object.keys(read(dir, '2026-09-21').signs).length, 5);
   });
-  await withFake({fail: ['overview']}, async dir => {
-    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir]), 3);
+  await withFake({fail: ['overview']}, async (dir, ask) => {
+    assert.equal(await W.main(['--week', '2026-09-21', '--out', dir], ask), 3);
     assert.equal(read(dir, '2026-09-21').overview, '');
   });
-  await withFake({fail: ['Aries', 'Taurus', 'Gemini']}, async dir => assert.equal(await W.main(['--week', '2026-09-21', '--out', dir]), 3));
+  await withFake({fail: ['Aries', 'Taurus', 'Gemini']}, async (dir, ask) => assert.equal(await W.main(['--week', '2026-09-21', '--out', dir], ask), 3));
 });
 
 test('a reading that talks about the fact sheet instead of the sky is rejected', () => {
@@ -383,4 +376,13 @@ test('subjectsMessages falls back to the first example when the week cannot be p
   const shown = W.subjectsMessages({...W.EXAMPLE_SHEET, from: 'not a date'}, 'x')[0].content;
   assert.ok(shown.endsWith(W.EXAMPLE_SUBJECTS));
   assert.doesNotMatch(shown, /undefined/);
+});
+
+// Glenn, 2026-12-21: the twelve readings came out as one text with the nouns changed.
+test('each sign is shown the readings already written this week and its own from last week', () => {
+  const sheet = H.weekSheet('2026-12-28'), sg = sheet.signs[0];
+  assert.doesNotMatch(W.signMessages(sg, sheet)[1].content, /Already written|last week/);
+  const user = W.signMessages(sg, sheet, ['A leo reading.'], 'Old aries.')[1].content;
+  assert.match(user, /Already written for other signs[^]*A leo reading\./);
+  assert.match(user, /last week[^]*Old aries\./);
 });

@@ -79,13 +79,19 @@ Mailchimp; piece 3 reads the file this produces.
   events only (lunar quarters, planets changing sign, stations, eclipses) plus an always-present backdrop: the
   Moon waxing or waning, and where the Sun, Mercury, Venus, Mars and a Jupiter or Saturn ruler are as the week
   opens. A placement whose planet changes sign that week carries `until: <weekday>`.
-- **Writer.** `node tools/write_weekly_prose.cjs [--week YYYY-MM-DD] [--force]`, only while llama.cpp serves
-  `muse-glimmer-30b-local`. Twelve sign readings (two paragraphs, 150 to 200 words), one overview, three
-  subject lines and a preview. Three attempts a block; a block that fails is left out; a re-run fills only what
+- **Writer.** `node tools/write_weekly_prose.cjs [--week YYYY-MM-DD] [--force]`. Since 2026-12-21 Claude writes
+  the text, through the same headless CLI call as the daily horoscope (`askClaude`; login notes in
+  `docs/DAILY-HOROSCOPE.md`). It was Muse Glimmer before. Twelve sign readings, one overview, three
+  subject lines and a preview. Since 2026-12-21 (Glenn: more variety, and "a little short") a sign reading is 250 to
+  290 words in two or three paragraphs, the order of its parts is free, and each request shows the readings
+  already written that week plus the same sign's reading from last week, to be avoided (`validateSign` publishes
+  200 to 340 words). Three attempts a block; a block that fails is left out; a re-run fills only what
   is missing; `--force` rewrites everything and drops the proof. Exit 0 = ten or more signs and the overview,
-  1 = not a Monday, 2 = wrong model loaded, 3 = a weak week.
-- **Proofreader.** `node tools/proof_weekly_prose.cjs [--week YYYY-MM-DD]`, only while llama.cpp serves
-  `qwen3.8-27b-local`. Judges each block against the facts it was written from. A fail moves the text to
+  1 = not a Monday, 2 = Claude out of reach (three failed requests in a row; run `claude auth login`, then run
+  the writer again and it fills the gaps), 3 = a weak week.
+- **Proofreader.** `node tools/proof_weekly_prose.cjs [--week YYYY-MM-DD]`. Since 2026-12-21 (Glenn's request) a
+  second Claude model, `sonnet`; it was local Qwen before. It refuses a week that its own model wrote, so the
+  writer never marks its own work. Judges each block against the facts it was written from. A fail moves the text to
   `rejected` and out of the issue. A pass may come with a correction, which is kept only if it passes the
   block's validator, leaves every fact word (weekdays, planets, signs, sectors, phase and direction words,
   numbers) in place and in order, and changes at most 8% of the words; the writer's text is then kept under
@@ -99,14 +105,20 @@ Mailchimp; piece 3 reads the file this produces.
   treat anything else as missing: a missing sign gets the overview only, a missing overview means no issue is
   drafted, missing subjects mean a plain dated subject.
 - **Schedule.** Task `Ishtar-Weekly-Prose`, Sundays 04:30 local, after the nightly daily run. `wscript.exe`
-  runs `C:\Users\glenn\Scripts\weekly-prose-hidden.vbs`, which runs `weekly-prose.ps1` hidden: check `N:` and
-  `V:`, load Glimmer, write, load Qwen, proofread, and leave Qwen loaded whatever happened. Log:
+  runs `C:\Users\glenn\Scripts\weekly-prose-hidden.vbs`, which runs `weekly-prose.ps1` hidden: check
+  `V:`, write, proofread. It no longer touches the local AI server. Log:
   `C:\Users\glenn\Scripts\weekly-prose.log`. The task's result is the proofreader's exit code.
-- **Repairing a weak week by hand.** Load Glimmer
-  (`& "$env:LOCALAPPDATA\hermes\llama-server\start.ps1" -Quant glimmer -Force -WaitForReady`), run the writer
-  (it fills only the gaps, including blocks the proofreader rejected), load Qwen (`-Quant iq3s`), run the
+- **Repairing a weak week by hand.** Run the writer (it fills only the gaps, including blocks the proofreader
+  rejected), then the
   proofreader (it judges only text it has not judged). Read `rejected` first: the reason names the sentence.
-- **Measured 2026-09-18.** Writer: 39 of 42 blocks pass the code checks first time, 42 of 42 written, five to
+- **Why Glimmer went (2026-12-21).** The 12-13 and 12-20 runs failed: Glimmer's 13 GB file was read through
+  `N:`, which keeps a copy of what it reads on `C:`, and `C:` filled up part way. Glenn had already moved the
+  daily reading to Claude on 2026-12-03.
+- **Measured 2026-12-21, with Claude (`opus` writes, `sonnet` proofreads), week 2026-12-28.** Writer: 14 of 14
+  blocks passed the code checks first time, 262 s. Proofreader: 7 of 7 planted errors caught (weekday, sector,
+  planet, Moon direction, a promise, medical advice, a doom sentence), each reason naming the sentence; 14 of 14
+  real blocks passed with one hyphen corrected, 84 s. One week only.
+- **Measured 2026-09-18, with Glimmer and Qwen.** Writer: 39 of 42 blocks pass the code checks first time, 42 of 42 written, five to
   eight minutes a week. Proofreader: 6 of 6 seeded errors caught, 12 of 12 readings with a real error caught,
   0 of 49 clean blocks failed, six to eight minutes a week. The code checks exist because the first run passed
   every check while wrong in 24 readings; read the probe file before loosening one.
@@ -139,9 +151,9 @@ scheduling is still unused (it is a paid feature); the send is a direct API call
 The automatic chain, every Sunday from `Ishtar-Weekly-Prose`, is steps 2 and 3 below with no step 1 and no
 step 4. The manual routine is what you run when a week fails and you are repairing it by hand:
 
-1. `node tools/review_weekly_prose.cjs` lists any correction Qwen offered and the guards refused, as a
+1. `node tools/review_weekly_prose.cjs` lists any correction the proofreader offered and the guards refused, as a
    word-level before and after. Decide each: `--accept <key>` or `--reject <key>` (a key is a lowercase sign,
-   `overview` or `subjects`). An accepted text must still pass the block's validator (exit 7 if not); Glimmer's
+   `overview` or `subjects`). An accepted text must still pass the block's validator (exit 7 if not); the writer's
    text is kept under `originals`.
 2. `node tools/build_newsletter.cjs [--week YYYY-MM-DD] [--subject 1|2|3] [--allow-missing] [--push]` writes
    `output/newsletter/<monday>/issue.html` (the campaign), `issue.json` (title, subject, preview, size, which
@@ -174,8 +186,8 @@ rather than a degraded one; `--allow-missing` is never passed automatically. The
 health signal: 0 means the week's newsletter went out, anything else means it did not and
 `C:\Users\glenn\Scripts\weekly-prose.log` says at which step.
 
-**What this makes optional.** `review_weekly_prose.cjs` no longer gates anything. A correction Qwen offers that
-the guards refused is still only applied when you accept it, so the unattended issue always carries Glimmer's
+**What this makes optional.** `review_weekly_prose.cjs` no longer gates anything. A correction the proofreader offers that
+the guards refused is still only applied when you accept it, so the unattended issue always carries the writer's
 own text; the builder warns about a waiting decision and builds anyway. Decide corrections when you want the
 edit, not because the send is waiting on you.
 
@@ -191,7 +203,7 @@ merge validation for exactly this reason); a member added by hand in Mailchimp w
 The free plan is 250 contacts and **500 sends a month**. A weekly issue is about 4.35 sends per subscriber per
 month, so the free plan carries this newsletter to about **115 subscribers**; `draft_campaign` warns from 100.
 
-The untrusted-text rule: everything Glimmer writes is escaped for HTML **and** for Mailchimp's template language
+The untrusted-text rule: everything the writer produces is escaped for HTML **and** for Mailchimp's template language
 (`|` becomes `&#124;` in the email and is removed from the plain-text subject and preview), because a reading
 containing `*|END:IF|*` would otherwise close the chain and show every reader every sign.
 

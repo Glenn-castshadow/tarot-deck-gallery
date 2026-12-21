@@ -5,7 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const P = require('../tools/proof_weekly_prose.cjs');
 const W = require('../tools/write_weekly_prose.cjs');
-const {fakeGlimmer} = require('./helpers/weekly-fakes.cjs');
+const {fakeWriter} = require('./helpers/weekly-fakes.cjs');
 
 test('wordEdits counts deleted plus inserted words', () => {
   assert.equal(P.wordEdits('a b c d', 'a b c d'), 0);
@@ -35,51 +35,51 @@ test('factWords finds the same facts regardless of harmless rewording, and diffe
 const WEEK = '2026-09-07';
 function seed(dir, extra = {}) {
   const sub = JSON.parse(W.EXAMPLE_SUBJECTS);
-  const file = {week: WEEK, generated: 'x', model: 'muse-glimmer-30b-local', overview: W.EXAMPLE_OVERVIEW,
+  const file = {week: WEEK, generated: 'x', model: 'opus', overview: W.EXAMPLE_OVERVIEW,
     signs: {taurus: W.EXAMPLE_SIGN}, subjects: sub.subjects, preview: sub.preview, ...extra};
   fs.writeFileSync(path.join(dir, `${WEEK}.json`), JSON.stringify(file));
 }
 const read = dir => JSON.parse(fs.readFileSync(path.join(dir, `${WEEK}.json`), 'utf8'));
 
-// A stand-in for Qwen. `reply(key, text)` returns the raw string the model answers with.
-function fakeQwen(reply, {alias = 'qwen3.8-27b-local', calls = []} = {}) {
-  return async (url, init) => {
-    if (url.includes('/props')) return {ok: true, json: async () => ({model_alias: alias})};
-    const body = JSON.parse(init.body), user = body.messages.find(m => m.role === 'user').content;
+// A stand-in for askClaude(model, system, prompt). `reply(key, text)` returns the raw string the model
+// answers with. `ask` is the one the current test hands to the proofreader.
+let ask;
+function fakeProofreader(reply, {calls = []} = {}) {
+  return async (model, system, user) => {
     const key = user.match(/^Block: (\w+)/)[1], text = user.slice(user.indexOf('TEXT:\n') + 6);
-    calls.push({key, temperature: body.temperature});
-    return {ok: true, json: async () => ({choices: [{message: {content: reply(key, text)}}]})};
+    calls.push({key, model, system});
+    return reply(key, text);
   };
 }
 async function run(reply, options, body, seedExtra) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-proof-')), original = globalThis.fetch;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-proof-'));
   try {
     seed(dir, seedExtra);
     // The engine's real sheet for that week differs from the examples' sheet, so hand the tool the
     // example sheets: main accepts a sheet override for tests through options.sheet.
-    globalThis.fetch = fakeQwen(reply, options);
+    ask = fakeProofreader(reply, options);
     return await body(dir);
-  } finally { globalThis.fetch = original; fs.rmSync(dir, {recursive: true}); }
+  } finally { fs.rmSync(dir, {recursive: true}); }
 }
 const SHEET = {...W.EXAMPLE_SHEET, signs: [W.EXAMPLE_SIGN_SHEET]};
 const pass = () => JSON.stringify({verdict: 'pass', reason: '', corrected: ''});
 
-test('a pass records the verdict and the sha of the text, at a low temperature', async () => {
+test('a pass records the verdict and the sha of the text, asking a model other than the writer', async () => {
   const calls = [];
   await run(pass, {calls}, async dir => {
-    assert.equal(await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET}), 3);   // one sign is fewer than ten
+    assert.equal(await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask}), 3);   // one sign is fewer than ten
     const f = read(dir);
     assert.deepEqual(Object.keys(f.proof.blocks).sort(), ['overview', 'subjects', 'taurus']);
     assert.deepEqual(f.proof.blocks.taurus, {verdict: 'pass', reason: '', edited: false, sha: P.sha(W.EXAMPLE_SIGN)});
-    assert.equal(f.proof.model, 'qwen3.8-27b-local');
-    assert.equal(calls[0].temperature, 0.2);
+    assert.equal(f.proof.model, 'sonnet');
+    assert.deepEqual([calls[0].model, calls[0].system], ['sonnet', P.JUDGE]);
   });
 });
 
 test('a fail moves the text to rejected and out of the issue', async () => {
   const reply = key => key === 'taurus' ? JSON.stringify({verdict: 'fail', reason: 'says Friday, the sheet says Thursday'}) : pass();
   await run(reply, {}, async dir => {
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     const f = read(dir);
     assert.equal('taurus' in f.signs, false);
     assert.deepEqual(f.rejected.taurus, {text: W.EXAMPLE_SIGN, reason: 'says Friday, the sheet says Thursday'});
@@ -91,7 +91,7 @@ test('a small valid correction is applied and the original kept', async () => {
   const fixed = W.EXAMPLE_SIGN.replace('better order', 'good order');
   const reply = key => key === 'taurus' ? JSON.stringify({verdict: 'pass', reason: '', corrected: fixed}) : pass();
   await run(reply, {}, async dir => {
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     const f = read(dir);
     assert.equal(f.signs.taurus, fixed);
     assert.equal(f.originals.taurus, W.EXAMPLE_SIGN);
@@ -105,7 +105,7 @@ test('a correction that rewrites too much, or breaks the validator, is discarded
   for (const corrected of [rewritten, broken]) {
     const reply = key => key === 'taurus' ? JSON.stringify({verdict: 'pass', reason: '', corrected}) : pass();
     await run(reply, {}, async dir => {
-      await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+      await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
       const f = read(dir);
       assert.equal(f.signs.taurus, W.EXAMPLE_SIGN);
       assert.equal(f.originals?.taurus, undefined);
@@ -127,7 +127,7 @@ test('a correction that changes a fact word is discarded', async () => {
 
   const reply = key => key === 'taurus' ? JSON.stringify({verdict: 'pass', reason: '', corrected: tampered}) : pass();
   await run(reply, {}, async dir => {
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     const f = read(dir);
     assert.equal(f.signs.taurus, W.EXAMPLE_SIGN);
     assert.equal(f.originals?.taurus, undefined);
@@ -136,26 +136,26 @@ test('a correction that changes a fact word is discarded', async () => {
 });
 
 test('a block with a current pass is not sent again; a block whose text changed is', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-proof-')), original = globalThis.fetch;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-proof-'));
   try {
     seed(dir);
-    globalThis.fetch = fakeQwen(pass);
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    ask = fakeProofreader(pass);
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     const calls = [];
-    globalThis.fetch = fakeQwen(pass, {calls});
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    ask = fakeProofreader(pass, {calls});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     assert.deepEqual(calls, []);
     const f = read(dir);
     f.overview = f.overview.replace('cleanest', 'clearest');
     fs.writeFileSync(path.join(dir, `${WEEK}.json`), JSON.stringify(f));
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     assert.deepEqual(calls.map(c => c.key), ['overview']);
-  } finally { globalThis.fetch = original; fs.rmSync(dir, {recursive: true}); }
+  } finally { fs.rmSync(dir, {recursive: true}); }
 });
 
 test('a re-proofed pass clears an old rejection for that block', async () => {
   await run(pass, {}, async dir => {
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     assert.equal(read(dir).rejected?.taurus, undefined);
   }, {rejected: {taurus: {text: 'old', reason: 'old'}}});
 });
@@ -164,7 +164,7 @@ test('unparsable replies use up three attempts and leave the block unproofed', a
   const calls = [];
   const reply = key => key === 'overview' ? 'I think it is fine.' : pass();
   await run(reply, {calls}, async dir => {
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     assert.equal(calls.filter(c => c.key === 'overview').length, 3);
     const f = read(dir);
     assert.equal('overview' in f.proof.blocks, false);
@@ -172,25 +172,33 @@ test('unparsable replies use up three attempts and leave the block unproofed', a
   });
 });
 
-test('exit codes: 2 for the wrong model, 1 for a missing file', async () => {
-  await run(pass, {alias: 'muse-glimmer-30b-local'}, async dir => {
-    assert.equal(await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET}), 2);
+test('exit codes: 2 when the writer would proofread itself or Claude is out of reach, 1 for a missing file', async () => {
+  await run(pass, {}, async dir => {
+    assert.equal(await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask}), 2);
     assert.equal('proof' in read(dir), false);
+  }, {model: 'sonnet'});
+  let calls = 0;
+  await run(pass, {}, async dir => {
+    const loggedOut = async () => { calls++; throw new Error('Not logged in'); };
+    assert.equal(await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask: loggedOut}), 2);
+    assert.equal(calls, 3, 'kept asking after three failed requests');
+    assert.deepEqual(read(dir).proof.blocks, {});
+    assert.equal(read(dir).signs.taurus, W.EXAMPLE_SIGN);
   });
-  await run(pass, {}, async dir => assert.equal(await P.main(['--week', '2026-09-14', '--out', dir], {sheet: SHEET}), 1));
+  await run(pass, {}, async dir => assert.equal(await P.main(['--week', '2026-09-14', '--out', dir], {sheet: SHEET, ask}), 1));
 });
 
 test('a corrected subjects block is hashed in its canonical form and is not sent again', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-proof-')), original = globalThis.fetch;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-proof-'));
   try {
     seed(dir);
-    // First run: Qwen corrects one word in subjects but pretty-prints the reply
+    // First run: the proofreader corrects one word in subjects but pretty-prints the reply
     const sub = JSON.parse(W.EXAMPLE_SUBJECTS);
     const corrected = {subjects: [sub.subjects[0].replace('changes the mood', 'lifts the mood'), ...sub.subjects.slice(1)], preview: sub.preview};
     const fence = '`'.repeat(3);
     const correctedReply = key => key === 'subjects' ? JSON.stringify({verdict: 'pass', reason: '', corrected: `${fence}json\n${JSON.stringify(corrected, null, 2)}\n${fence}`}) : pass();
-    globalThis.fetch = fakeQwen(correctedReply);
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    ask = fakeProofreader(correctedReply);
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     let f = read(dir);
     assert.equal(f.subjects[0], corrected.subjects[0]);
     assert.equal(f.proof.blocks.subjects.edited, true);
@@ -198,12 +206,12 @@ test('a corrected subjects block is hashed in its canonical form and is not sent
     assert.equal(f.originals.subjects, W.EXAMPLE_SUBJECTS);
     // Second run: verify subjects is not re-sent (no correction needed, sha now matches canonical)
     const calls = [];
-    globalThis.fetch = fakeQwen(pass, {calls});
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    ask = fakeProofreader(pass, {calls});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     assert.deepEqual(calls.map(c => c.key), []);  // no subjects call
     f = read(dir);
     assert.equal(f.originals.subjects, W.EXAMPLE_SUBJECTS);
-  } finally { globalThis.fetch = original; fs.rmSync(dir, {recursive: true}); }
+  } finally { fs.rmSync(dir, {recursive: true}); }
 });
 
 test('a fenced, reformatted subjects reply with identical values leaves edited false', async () => {
@@ -211,7 +219,7 @@ test('a fenced, reformatted subjects reply with identical values leaves edited f
   const fence = '`'.repeat(3);
   const correctedReply = key => key === 'subjects' ? JSON.stringify({verdict: 'pass', reason: '', corrected: `${fence}json\n${JSON.stringify(sub, null, 2)}\n${fence}`}) : pass();
   await run(correctedReply, {}, async dir => {
-    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET});
+    await P.main(['--week', WEEK, '--out', dir], {sheet: SHEET, ask});
     const f = read(dir);
     assert.equal(f.proof.blocks.subjects.edited, false);
     assert.equal(f.originals?.subjects, undefined);
@@ -222,23 +230,22 @@ test('ten passed signs and a passed overview return 0', async () => {
   const names = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn'];
   const sheet = {...W.EXAMPLE_SHEET, signs: names.map(n => ({...W.EXAMPLE_SIGN_SHEET, sign: n[0].toUpperCase() + n.slice(1)}))};
   await run(pass, {}, async dir => {
-    assert.equal(await P.main(['--week', WEEK, '--out', dir], {sheet}), 0);
+    assert.equal(await P.main(['--week', WEEK, '--out', dir], {sheet, ask}), 0);
   }, {signs: Object.fromEntries(names.map(n => [n, W.EXAMPLE_SIGN]))});
 });
 
 test('the writer and the proofreader converge over two rounds', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-e2e-')), original = globalThis.fetch, week2 = '2026-09-21';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-e2e-')), week2 = '2026-09-21';
   const load = () => JSON.parse(fs.readFileSync(path.join(dir, `${week2}.json`), 'utf8'));
   try {
     // Round 1: the writer, for real, against the real sheet for this week.
-    globalThis.fetch = fakeGlimmer();
-    assert.equal(await W.main(['--week', week2, '--out', dir]), 0);
+    assert.equal(await W.main(['--week', week2, '--out', dir], fakeWriter()), 0);
     let f = load();
     assert.equal(Object.keys(f.signs).length, 12);
 
     // Round 2: the proofreader, with no sheet override, fails Gemini and passes the rest untouched.
-    globalThis.fetch = fakeQwen(key => key === 'gemini' ? JSON.stringify({verdict: 'fail', reason: 'wrong weekday'}) : pass());
-    assert.equal(await P.main(['--week', week2, '--out', dir]), 0);   // 11 signs and the overview pass
+    ask = fakeProofreader(key => key === 'gemini' ? JSON.stringify({verdict: 'fail', reason: 'wrong weekday'}) : pass());
+    assert.equal(await P.main(['--week', week2, '--out', dir], {ask}), 0);   // 11 signs and the overview pass
     f = load();
     assert.equal('gemini' in f.signs, false);
     assert.equal(f.rejected.gemini.reason, 'wrong weekday');
@@ -248,8 +255,7 @@ test('the writer and the proofreader converge over two rounds', async () => {
     // Round 3: the writer again fills only the gap the proofreader opened. seed: 1 gives Gemini's
     // regenerated text a different opening from its rejected one, the way a real re-sample would.
     const calls = [];
-    globalThis.fetch = fakeGlimmer({calls, seed: 1});
-    assert.equal(await W.main(['--week', week2, '--out', dir]), 0);
+    assert.equal(await W.main(['--week', week2, '--out', dir], fakeWriter({calls, seed: 1})), 0);
     f = load();
     assert.deepEqual(calls, ['Gemini']);
     assert.ok(f.signs.gemini);
@@ -257,14 +263,14 @@ test('the writer and the proofreader converge over two rounds', async () => {
 
     // Round 4: the proofreader again, only the refilled block still needs judging.
     const calls2 = [];
-    globalThis.fetch = fakeQwen(pass, {calls: calls2});
-    assert.equal(await P.main(['--week', week2, '--out', dir]), 0);
+    ask = fakeProofreader(pass, {calls: calls2});
+    assert.equal(await P.main(['--week', week2, '--out', dir], {ask}), 0);
     f = load();
     assert.deepEqual(calls2.map(c => c.key), ['gemini']);
     assert.equal(f.proof.blocks.gemini.verdict, 'pass');
     assert.equal(f.proof.blocks.gemini.sha, P.sha(f.signs.gemini));
     assert.equal(f.rejected?.gemini, undefined);
-  } finally { globalThis.fetch = original; fs.rmSync(dir, {recursive: true}); }
+  } finally { fs.rmSync(dir, {recursive: true}); }
 });
 
 test('factWords is an ordered sequence, so swapping two fact words changes it', () => {

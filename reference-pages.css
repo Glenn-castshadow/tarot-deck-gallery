@@ -33,13 +33,13 @@
 .ref-swatch { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 -12px 28px rgba(0, 0, 0, .2), inset 0 10px 20px rgba(255, 255, 255, .35), var(--shadow); }
 .ref-note { margin: 12px 0 0; color: var(--ink-soft); font-size: 14px; }
 /* Today's horoscope on a sign page. The reading arrives after the page does, so its space is held:
-   100 to 130 words is the usual length. */
+   160 to 200 words is the usual length. */
 .sign-today { margin: 24px 0 0; padding: 20px clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-top: 3px solid var(--gold); background: var(--cream); }
 .sign-today h2 { margin-top: 6px; }
 .sign-today .ref-kicker { color: var(--gold-ink); }
-.sign-today-reading { min-height: 205px; }
+.sign-today-reading { min-height: 311px; }
 .sign-today-reading p { margin: 0 0 12px; max-width: 68ch; }
 .sign-today.is-missing .sign-today-reading { min-height: 0; }
 .sign-today.is-missing .ref-note { display: none; }   /* nothing to credit */
 .sign-today-more { margin: 10px 0 0; }
-@media (max-width: 700px) { .sign-today-reading { min-height: 445px; } }
+@media (max-width: 700px) { .sign-today-reading { min-height: 665px; } }

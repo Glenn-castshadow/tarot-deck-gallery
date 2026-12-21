@@ -17,29 +17,29 @@ const RULES = `You write the daily horoscopes for a website called Ishtar Insigh
 
 For each sign you get a fact sheet: the sector of that reader's chart the Moon is in today, the exact aspects the Moon makes today to other planets with the sector each planet is in, and any planet that changes sign or turns direct or retrograde today, again with its sector. You also get the Moon's phase. Write only from these facts. Invent nothing about the sky.
 
-Shape of one reading: 100 to 130 words, second person, present tense, in one or two paragraphs.
-- Open with one short plain sentence about the day: how it goes, or what it asks.
-- Say what the sky is doing in ordinary words, and what that means for the reader's day. Treat the sector names as guidance, not as wording: "your friends-and-groups sector" becomes "the part of your chart for friendships", and after the first mention it is just friends, work, home, money. Use the words "part of your chart" at most once in a reading; for the other planets write "from your area of work", "in your home life", or simply name the area. If a planet is marked rulerInvolved, you may call it the reader's ruling planet.
-- Name the Moon's phase in lower case and say in your own words what it suits, worded differently for each sign (the guide that follows gives the meaning, not the wording): a waxing Moon suits building and adding, a full Moon suits seeing a thing whole, a first quarter suits deciding and acting, a last quarter suits revising, a waning Moon suits finishing and clearing, a new Moon suits starting small.
+Shape of one reading: 160 to 200 words, second person, present tense, in two paragraphs. Use the room for what the day is good for and how to handle what pulls against it, never to repeat a point.
+- Open with one short plain sentence. It may be about the day, the sky, an area of life or a piece of advice, and it must suit this sign alone.
+- Say what the sky is doing in ordinary words, and what that means for the reader's day. Treat the sector names as guidance, not as wording: "your friends-and-groups sector" becomes "the part of your chart for friendships", and after the first mention it is just friends, work, home, money. Use the words "part of your chart" at most once in a reading, and leave them out of at least half of the readings; for the other planets write "from your area of work", "in your home life", or simply name the area. If a planet is marked rulerInvolved, you may call it the reader's ruling planet.
+- Name the Moon's phase in lower case and say in your own words what it suits, worded differently for each sign (the guide that follows gives the meaning, not the wording): a waxing Moon suits building and adding, a full Moon suits seeing a thing whole, a first quarter suits deciding and acting, a last quarter suits revising, a waning Moon suits finishing and clearing, a new Moon suits starting small. Do not write "a phase that suits" or "a phase for", and do not always put the phase in the same place.
 - End with one short imperative sentence the reader could act on today.
 
-Sentences: at most one aspect in any sentence. No sentence over 25 words. When the Moon makes several aspects, do not list them by rote: build the reading around the one that matters most for this sign, mention at most one more, and leave the rest out. A sign change or a change of direction listed for the sign always gets a sentence. Never chain placements together with "and".
+Sentences: at most one aspect in any sentence. No sentence over 25 words. When the Moon makes several aspects, do not list them by rote: build the reading around the one that matters most for this sign, mention at most two more, and leave the rest out. A sign change or a change of direction listed for the sign always gets a sentence. Never chain placements together with "and".
 
 Advice stays general and human. Do not invent people, objects, places or little stories; no anecdotes and no made-up examples of what happens to the reader.
 
-Variety: the twelve readings are read side by side. No two may open with the same words or the same construction, and the closing sentences must differ too. Do not reuse phrasing from the examples.
+Variety: the twelve readings are read side by side. No two may open with the same words or the same construction, and the closing sentences must differ too. Do not reuse phrasing from the examples. The same reader comes back every day: if you are shown yesterday's readings, do not repeat their openings, their constructions, their way of naming the Moon's phase or their closing tasks.
 
 Rules: plain, warm, dry, specific. Never use the word "will", or any future tense. No predictions, promises or guarantees. No medical, legal or financial advice. Do not name any zodiac sign except the reader's own. Do not name any planet, aspect or event that is not in that sign's facts. No clock times, no degrees, no dates. No em dashes, no dashes used as punctuation, no headings, no lists, no emoji.
 
 Output: one JSON object and nothing else. Its keys are exactly the lowercase sign names you were given; each value is that sign's reading as a string, with \\n\\n between paragraphs.`;
 
 // Two readings for two different skies: one aspect, and none. Joined by a rule so the test can split them.
-const EXAMPLES = [`Small talk turns useful today. The Moon is in the part of your chart for messages and everyday errands, on friendly terms with Venus in your area of friends and groups. That makes conversation easy, and it gives one passing exchange more warmth than it seems to have at first. Someone you have been meaning to contact may be glad to hear from you, so go first.
+const EXAMPLES = [`Small talk turns useful today. The Moon is in the part of your chart for messages and everyday errands, on friendly terms with Venus in your area of friends and groups. That makes conversation easy, and it gives one passing exchange more warmth than it seems to have at first. Someone you have been meaning to contact may be glad to hear from you, so go first. Keep it light. A short friendly line does more today than a careful letter, and it asks less of the person who reads it.
 
-The Moon is a waxing crescent, a phase that suits adding to what has already begun. A friendship that has run on good intentions counts as begun. Answer the message you have been saving, and give it more than one line. Send it before the evening.`,
-`Home has your attention today, and little else competes for it. The Moon is in the part of your chart for home and family, and it makes no contact with any other planet. With nothing pulling against it, the day is as plain as it looks. Small domestic things carry more feeling than usual, which is information, not a problem to fix.
+There is a waxing crescent overhead, so add to what has already begun instead of looking for something new. A friendship that has run on good intentions counts as begun. So does the class, the club or the standing lunch that has slipped lately. Easy contact has one weakness, which is that it is easy to leave it there. If a conversation goes well, name a day before it ends. Answer the message you have been saving, and give it more than one line. Send it before the evening.`,
+`Home has your attention today, and little else competes for it. The Moon is in the part of your chart for home and family, and it makes no contact with any other planet. With nothing pulling against it, the day is as plain as it looks. Small domestic things carry more feeling than usual, which is information, not a problem to fix. Notice which room you avoid and which one you drift towards. The answer says something about how you want to live.
 
-The Moon is at last quarter, a phase that suits revising. Look at one arrangement at home that stopped working a while ago, such as a shelf, a routine or a shared chore. Change that one thing and leave the rest alone. Start with whatever is nearest the door.`].join('\n---\n');
+The last quarter favours a second look over a fresh start. Think of one arrangement at home that stopped working a while ago, such as a routine, a shared chore or the way the evenings go. Change that one thing and leave the rest alone. If other people live with it too, ask them before you move anything, because a kind word now saves a long discussion later. Nobody needs the whole house put right in a day. A quiet evening counts as progress, and so does an early one. Start with whatever is nearest the door.`].join('\n---\n');
 
 const PLANETS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Chiron'];
 const FORBIDDEN = ['you will', 'will happen', 'is going to', 'the answer is', 'luck', 'fortune'];
@@ -67,9 +67,9 @@ function validate(text, sheet) {
   if (blocks.length > 2 || blocks.some(b => /\n/.test(b))) return 'not one or two paragraphs';
   const count = x => x.split(/\s+/).filter(Boolean).length;
   const words = count(t);
-  // The brief asks for 100 to 130. The bounds are wider on purpose: a slightly short or long
+  // The brief asks for 160 to 200 (100 to 130 until 2026-12-21; Glenn: "a little short"). The bounds are wider on purpose: a slightly short or long
   // reading is still better than the template fallback.
-  if (words < 80 || words > 170) return `${words} words`;
+  if (words < 130 || words > 240) return `${words} words`;
   if (!/[.!?]$/.test(t)) return 'does not end in a full sentence';
   if (!/\bMoon\b/.test(t)) return 'does not mention the Moon';
   // The run-on guard (Glenn, 2026-12-03: "feels like a long run-on sentence").
@@ -79,19 +79,21 @@ function validate(text, sheet) {
   return commonProblems(t, allowed, new Set([sheet.sign]));
 }
 
-// The user message for one day: every sign's facts, or only the lowercase signs in `only`.
+// The user message for one day: every sign's facts, or only the lowercase signs in `only`, and the day
+// before's readings for those signs, which the same people read.
 // The Moon's sign and the date are deliberately withheld: the rules ban every sign name but the
 // reader's own, and a date invites the model to mention it.
-function buildPrompt(sheet, only) {
-  const facts = {};
+function buildPrompt(sheet, only, yesterday = {}) {
+  const facts = {}, before = [];
   for (const sg of sheet.signs) {
     const key = sg.sign.toLowerCase();
     if (only && !only.includes(key)) continue;
+    if (yesterday[key]) before.push(`${key}: ${yesterday[key]}`);
     facts[key] = {ruler: sg.ruler, moonSector: sg.moonSector.name,
       aspects: sg.aspects.map(a => ({planet: a.planet, aspect: a.name, planetSector: a.planetSector.name, rulerInvolved: a.rulerInvolved})),
       events: sg.events.map(e => ({body: e.body, what: e.detail, sector: e.sector.name, rulerInvolved: e.rulerInvolved}))};
   }
-  return `Moon phase: ${sheet.moon.phase}\n\nFacts by sign:\n${JSON.stringify(facts, null, 1)}\n\nWrite one reading for each sign listed.`;
+  return `Moon phase: ${sheet.moon.phase}\n\nFacts by sign:\n${JSON.stringify(facts, null, 1)}${before.length ? `\n\nYesterday's readings. Their facts are out of date; do not sound like them:\n${before.join('\n---\n')}` : ''}\n\nWrite one reading for each sign listed.`;
 }
 
 // The model's reply as {sign: reading}. Tolerates a code fence or a sentence around the JSON;
@@ -123,27 +125,6 @@ function parseArgs(argv) {
   // The model name reaches a shell command line in askClaude.
   if (!/^[\w.\-\[\]]+$/.test(String(o.model))) throw new Error('--model must be a plain model name');
   return o;
-}
-
-// servedAlias and complete talk to the local llama.cpp server. The daily writer no longer uses
-// them; the weekly newsletter tools (write_weekly_prose.cjs and friends) still do.
-async function servedAlias(endpoint) {
-  const res = await fetch(endpoint.replace(/\/v1\/?$/, '') + '/props');
-  if (!res.ok) throw new Error(`/props returned ${res.status}`);
-  return (await res.json()).model_alias || '';
-}
-
-async function complete(endpoint, model, messages, overrides = {}) {
-  // max_tokens 2500: Glimmer's reasoning_content runs 300-400 tokens before it starts writing;
-  // 700 was too tight and let reasoning alone exhaust the budget, leaving content empty or truncated
-  // mid-sentence (observed 2026-09-17). 2500 leaves headroom for reasoning plus a full 350-word reading.
-  const res = await fetch(`${endpoint}/chat/completions`, {
-    method: 'POST', headers: {'content-type': 'application/json'},
-    body: JSON.stringify({model, messages, temperature: 1.0, top_p: 0.95, top_k: 64, max_tokens: 2500, stream: false, ...overrides})
-  });
-  if (!res.ok) throw new Error(`${res.status} from ${endpoint}/chat/completions`);
-  const json = await res.json();
-  return String(json.choices?.[0]?.message?.content || '').trim();
 }
 
 // One headless Claude Code call on the subscription login. Everything with spaces or quotes
@@ -213,10 +194,11 @@ async function main(argv, ask = askClaude) {
     for (const key of Object.keys(bySign)) if (typeof kept[key] === 'string') got[key] = kept[key];
     let missing = Object.keys(bySign).filter(key => !(key in got));
     if (!missing.length) { console.log(`${day}: exists, skipped`); if (o.push) push(day, file); continue; }
-    let added = 0;
+    let added = 0, yesterday = {};
+    try { yesterday = JSON.parse(fs.readFileSync(path.join(o.out, `${addDays(day, -1)}.json`), 'utf8')).signs || {}; } catch {}   // first day on disk
     for (let round = 1; round <= 3 && missing.length; round++) {
       let readings;
-      try { readings = parseReadings(await ask(o.model, system, buildPrompt(sheet, missing.length < 12 ? missing : undefined))); }
+      try { readings = parseReadings(await ask(o.model, system, buildPrompt(sheet, missing.length < 12 ? missing : undefined, yesterday))); }
       catch (error) { lastError = error; console.warn(`${day} round ${round}: request failed: ${error.message}`); continue; }
       for (const key of missing) {
         const reason = key in readings ? validate(readings[key], bySign[key]) : 'missing from the reply';
@@ -236,5 +218,5 @@ async function main(argv, ask = askClaude) {
   if (lastError && !wrote) throw lastError;
 }
 
-module.exports = {RULES, EXAMPLES, PLANETS, validate, commonProblems, buildPrompt, parseReadings, parseArgs, addDays, servedAlias, complete, askClaude, main};
+module.exports = {RULES, EXAMPLES, PLANETS, validate, commonProblems, buildPrompt, parseReadings, parseArgs, addDays, askClaude, main};
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error); process.exit(1); });

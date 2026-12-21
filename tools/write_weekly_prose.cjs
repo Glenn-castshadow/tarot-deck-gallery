@@ -1,33 +1,38 @@
 #!/usr/bin/env node
-/* Writes the newsletter's weekly issue text with the local Muse Glimmer model: twelve sign
-   readings, one overview, three subject lines and a preview. Design:
+/* Writes the newsletter's weekly issue text with Claude, through the headless Claude Code CLI on
+   the subscription login (Muse Glimmer until 2026-12-21): twelve sign readings, one overview,
+   three subject lines and a preview. Design:
    docs/superpowers/specs/2026-09-18-newsletter-weekly-reading-design.md.
      node tools/write_weekly_prose.cjs [--week YYYY-MM-DD] [--force]
-        [--endpoint http://127.0.0.1:8088/v1] [--model muse-glimmer-30b-local] [--out output/weekly-prose]
+        [--model opus] [--out output/weekly-prose]
    --week must be a Monday; the default is the next Monday on or after today (UTC). Nothing is
    pushed anywhere: piece 3 reads the file from this machine. tools/proof_weekly_prose.cjs
-   proofreads it afterwards under Qwen. */
+   proofreads it afterwards with a different Claude model. */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const engine = require('../daily-horoscope-engine.js');
-const {commonProblems, addDays, servedAlias, complete} = require('./write_daily_prose.cjs');
+const {commonProblems, addDays, askClaude} = require('./write_daily_prose.cjs');
 
 const SN = engine.sectorNames;
 
-// The briefs ask for a little more than the validators' floor: Glimmer lands about a tenth under
-// the figure it is given (measured on the daily writer, 2026-09-18).
-const RULES_SIGN = `You write one sign's weekly reading for an email newsletter called Ishtar Insights. Reasoning strength: low.
+// 250 to 290 words and a free order since 2026-12-21 (Glenn: more variety, and "a little short").
+const RULES_SIGN = `You write one sign's weekly reading for an email newsletter called Ishtar Insights.
 
 You are given a fact sheet for the coming week, Monday to Sunday: whether the Moon is waxing or waning as the week opens; the sector of the reader's chart that the Sun, Mercury, Venus and Mars are in as the week opens (and the reader's ruling planet, marked ruler), where a placement marked until holds only until that weekday, when the matching event moves the planet on, and every other placement holds all week; and the week's events, each with its weekday and the sector it falls in. Write only from these facts. Invent nothing about the sky.
 
-Length and layout: 170 to 200 words in the second person and the present tense, as exactly two paragraphs separated by one blank line. No line breaks inside a paragraph.
+Length and layout: 250 to 290 words in the second person and the present tense, as two or three paragraphs separated by one blank line. No line breaks inside a paragraph. Use the room to say more that is useful, never to repeat a point.
 
-Paragraph one, the shape of the week, 85 to 100 words: open with one plain sentence on what the week is for. Then say where the Sun opens the week for this reader, using the sector name exactly as given, and what that puts first; use one other placement if it helps, and call a planet marked ruler "your ruling planet". If a placement you mention is marked until, say until which weekday it holds. Say whether the Moon is waxing or waning and what that suits: a waxing Moon suits building and adding, a waning Moon suits finishing and clearing. Close on one concrete thing to do early in the week.
+What the reading covers, in whatever order and proportion reads best for this sign:
+1. Where the Sun opens the week for this reader, using the sector name exactly as given, and what that puts first.
+2. The one or two most important events: the weekday and the sector exactly as given, and in practical terms what that day is good for. An event marked rulerInvolved matters most. If there are no events, say once, in your own words, that the week is a steady one, and what a steady week is good for.
+3. One or two other placements that change the picture, and how. Call a planet marked ruler "your ruling planet". If a placement you mention is marked until, say until which weekday it holds.
+4. Whether the Moon is waxing or waning, and what that means for this reader in particular. A waxing Moon goes with building and adding, a waning Moon with finishing and clearing; that is the meaning, not the wording.
+5. Two or three concrete things to do, spread through the reading and belonging to this sign's areas of life. End on one short imperative sentence.
 
-Paragraph two, the days that matter, 85 to 100 words: take the one or two most important events, name the weekday and the sector exactly as given, and say in practical terms what each day is good for. An event marked rulerInvolved matters most. If there are no events, say once, in your own words, that the week is a steady one, and give the rest of the paragraph to what a steady week is good for in the areas of life the planets are in. End with one short imperative sentence.
+Variety matters as much as accuracy. The first sentence is lifted out and set large, so make it one only this sign could have this week. Begin from whatever is most particular here: a day, a planet, an area of life, a tension between two of them, a piece of advice. Do not open with "This is a week for". Give the Moon's direction its own wording and place, not a stock sentence near the start. If you are shown readings already written, share no sentence pattern, no opening or closing construction and no example task with them. When every sign has the same event, find what is different about it for this one. Tidying, drawers, inboxes and overdue replies are worn out: use them only if nothing else fits.
 
-Rules: plain, warm, dry, specific. Short and medium sentences. Present tense throughout, with no future tense anywhere. The reader has never seen the fact sheet: speak of the Sun, the Moon, the planets and the days of the week, in a reader's words. Use each sector name exactly as given, once; after that say the area of life in ordinary words. Name no zodiac sign except the reader's own. Name no planet or event that is not in the fact sheet. No clock times, degrees or dates; weekdays only, and the only weekdays you name are Monday and the ones in the fact sheet. No predictions, promises or guarantees. No medical, legal or financial advice. No dashes used as punctuation, no headings, lists, emoji or quotation marks. Output the two paragraphs only.`;
+Rules: plain, warm, dry, specific. Short and medium sentences. Present tense throughout, with no future tense anywhere. The reader has never seen the fact sheet: speak of the Sun, the Moon, the planets and the days of the week, in a reader's words. Use each sector name exactly as given, once; after that say the area of life in ordinary words. Name no zodiac sign except the reader's own. Name no planet or event that is not in the fact sheet. No clock times, degrees or dates; weekdays only, and the only weekdays you name are Monday and the ones in the fact sheet. No predictions, promises or guarantees. No medical, legal or financial advice. No dashes used as punctuation, no headings, lists, emoji or quotation marks. Output the paragraphs only.`;
 
 const EXAMPLE_SIGN_SHEET = {
   sign: 'Taurus', ruler: 'Venus',
@@ -41,9 +46,11 @@ const EXAMPLE_SIGN_SHEET = {
 
 const EXAMPLE_SIGN = `This is a week for finishing the enjoyable thing you started and then putting your days in better order. The Sun opens the week in ${SN[4]}, and Venus, your ruling planet, keeps it company there until Thursday, so what you make for pleasure counts for more than what you owe. The Moon is waning as the week opens, which suits completing over beginning. Pick the half-done project that still makes you smile, the song, the garden bed, the letter to someone you like, and give it the first three evenings. It is lighter on Monday than it is by the weekend.
 
-On Thursday Venus, your ruling planet, enters ${SN[5]}, and the ordinary machinery of the week starts to feel kinder: a colleague is easier to ask, a routine is easier to change, and the body answers well to small, regular care. On Sunday the New moon falls in ${SN[4]}, a clean line under what you finished and a quiet place to begin the next thing. Keep Thursday for one practical change to how your days run. Keep Sunday small, and start something only because you want to.`;
+On Thursday Venus, your ruling planet, enters ${SN[5]}, and the ordinary machinery of the week starts to feel kinder: a colleague is easier to ask, a routine is easier to change, and the body answers well to small, regular care. On Sunday the New moon falls in ${SN[4]}, a clean line under what you finished and a quiet place to begin the next thing. Keep Thursday for one practical change to how your days run. Keep Sunday small, and start something only because you want to.
 
-const RULES_OVERVIEW = `You write the opening section of a weekly email newsletter called Ishtar Insights, read by people of every zodiac sign. Reasoning strength: low.
+Mars sits in ${SN[2]}, so there is some heat in ordinary talk, and it helps to know that before you answer a sharp message. Use the push for the call that needs nerve and leave the argument about nothing where it lies. Mercury is already busy with the daily round, which makes lists, bookings and plain instructions easy to get right. Trust the small plan, and enjoy what it leaves room for.`;
+
+const RULES_OVERVIEW = `You write the opening section of a weekly email newsletter called Ishtar Insights, read by people of every zodiac sign.
 
 You are given the coming week's facts, Monday to Sunday: whether the Moon is waxing or waning as the week opens, the zodiac sign the Sun, Mercury, Venus and Mars are in as the week opens (a placement marked until changes on that weekday), and the week's events, each with its weekday and zodiac sign. Write only from these facts. Invent nothing about the sky.
 
@@ -65,7 +72,7 @@ const EXAMPLE_OVERVIEW = `The week turns on its weekend. The Sun is in Virgo as 
 
 On Thursday Venus enters a new sign, moving into Libra, and the tone between people softens; conversations that stalled last week move again, and a small courtesy goes further than an argument. Then on Sunday the New moon arrives in Virgo, the cleanest starting line of the month. Choose one thing to begin, make it modest and practical, and write it down where you can see it. Keep the plan small enough to start the same day.`;
 
-const RULES_SUBJECTS = `You write subject lines for a weekly email newsletter called Ishtar Insights. Reasoning strength: low.
+const RULES_SUBJECTS = `You write subject lines for a weekly email newsletter called Ishtar Insights.
 
 You are given the coming week's facts and the newsletter's opening section. Reply with one JSON object and nothing else: {"subjects": [three strings], "preview": string}.
 
@@ -85,10 +92,10 @@ const EXAMPLE_SUBJECTS_SETS = [
 ].map(set => JSON.stringify(set));
 const EXAMPLE_SUBJECTS = EXAMPLE_SUBJECTS_SETS[0];
 
-function twoParagraphs(text, min, max) {
+function shapeProblem(text, min, max, most = 2) {
   if (typeof text !== 'string') return 'not a string';
   const t = text.trim(), blocks = t.split(/\n[ \t]*\n/);
-  if (blocks.length !== 2 || blocks.some(b => /\n/.test(b))) return 'not exactly two paragraphs separated by a blank line';
+  if (blocks.length < 2 || blocks.length > most || blocks.some(b => /\n/.test(b))) return `not ${most === 2 ? 'exactly two' : `two to ${most}`} paragraphs separated by a blank line`;
   const words = t.split(/\s+/).filter(Boolean).length;
   if (words < min || words > max) return `${words} words`;
   if (!/[.!?]$/.test(t)) return 'does not end in a full sentence';
@@ -123,7 +130,7 @@ function overstays(t, placements) {
 
 // Each validator returns null when the block may be published, otherwise the reason it may not.
 function validateSign(text, sg) {
-  const shape = twoParagraphs(text, 120, 230);
+  const shape = shapeProblem(text, 200, 340, 3);
   if (shape) return shape;
   const t = text.trim();
   const sectors = [...sg.backdrop.placements.map(p => p.sector.name), ...sg.events.map(e => e.sector.name)];
@@ -142,7 +149,7 @@ const sheetBodies = sheet => new Set(['Moon', ...sheet.backdrop.placements.map(p
 const sheetSigns = sheet => new Set([...sheet.backdrop.placements.map(p => p.sign), ...sheet.events.map(e => e.sign)]);
 
 function validateOverview(text, sheet) {
-  const shape = twoParagraphs(text, 120, 200);
+  const shape = shapeProblem(text, 120, 200);
   if (shape) return shape;
   const t = text.trim(), lower = t.toLowerCase();
   const named = sheet.events.filter(e => (e.kind !== 'ingress' && lower.includes(e.detail.toLowerCase())) || (t.includes(e.body) && t.includes(e.weekday))).length;
@@ -188,26 +195,33 @@ function validateSubjects(raw, sheet) {
   return problem ? `preview: ${problem}` : null;
 }
 
+// Each block is written on its own, so without these the twelve readings came out as one text with the
+// nouns changed (2026-12-28, first Claude week). `written` is this week's other readings; `last` is what
+// the same reader had a week ago.
+const shown = (written, last) =>
+  (last ? `\n\nWhat this reader had last week. Its facts are out of date; do not sound like it:\n${last}` : '') +
+  (written.length ? `\n\nAlready written for other signs this week. Their facts are not this sign's; share no wording, structure or tasks with them:\n${written.join('\n---\n')}` : '');
+
 // Zodiac signs are withheld from a sign's facts: its rules ban every sign name but the reader's own.
-function signMessages(sg, sheet) {
+function signMessages(sg, sheet, written = [], last = '') {
   const facts = {
     sign: sg.sign, ruler: sg.ruler, moon: sg.backdrop.moon,
     placements: sg.backdrop.placements.map(p => ({body: p.body, sector: p.sector.name, ruler: p.ruler, ...(p.until && {until: p.until})})),
     events: sg.events.map(e => ({weekday: e.weekday, body: e.body, what: e.detail, sector: e.sector.name, rulerInvolved: e.rulerInvolved}))
   };
   return [
-    {role: 'system', content: `${RULES_SIGN}\n\nExample of the shape, written for a different week and a different sign:\n${EXAMPLE_SIGN}`},
-    {role: 'user', content: `Fact sheet for ${sg.sign}, week of ${sheet.from}:\n${JSON.stringify(facts, null, 1)}\n\nWrite the two paragraphs: the shape of the week, then the days that matter.`}
+    {role: 'system', content: `${RULES_SIGN}\n\nOne example of the tone and length, for a different week and a different sign. Do not copy its order or its phrases:\n${EXAMPLE_SIGN}`},
+    {role: 'user', content: `Fact sheet for ${sg.sign}, week of ${sheet.from}:\n${JSON.stringify(facts, null, 1)}${shown(written, last)}\n\nWrite the reading for ${sg.sign}.`}
   ];
 }
 
 const sharedFacts = sheet => ({moon: sheet.backdrop.moon, placements: sheet.backdrop.placements,
   events: sheet.events.map(e => ({weekday: e.weekday, body: e.body, what: e.detail, sign: e.sign}))});
 
-function overviewMessages(sheet) {
+function overviewMessages(sheet, last = '') {
   return [
     {role: 'system', content: `${RULES_OVERVIEW}\n\nExample of the shape, written for a different week:\n${EXAMPLE_OVERVIEW}`},
-    {role: 'user', content: `Week sheet, week of ${sheet.from}:\n${JSON.stringify(sharedFacts(sheet), null, 1)}\n\nWrite the two paragraphs.`}
+    {role: 'user', content: `Week sheet, week of ${sheet.from}:\n${JSON.stringify(sharedFacts(sheet), null, 1)}${shown([], last)}\n\nWrite the two paragraphs.`}
   ];
 }
 
@@ -225,42 +239,45 @@ function nextMonday(today) {
 }
 
 function parseArgs(argv, today = new Date().toISOString().slice(0, 10)) {
-  const o = {week: null, force: false, endpoint: 'http://127.0.0.1:8088/v1', model: 'muse-glimmer-30b-local', out: 'output/weekly-prose'};
+  const o = {week: null, force: false, model: 'opus', out: 'output/weekly-prose'};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--force') o.force = true;
-    else if (['--week', '--endpoint', '--model', '--out'].includes(a)) o[a.slice(2)] = argv[++i];
+    else if (['--week', '--model', '--out'].includes(a)) o[a.slice(2)] = argv[++i];
     else throw new Error(`unknown argument ${a}`);
   }
+  // The model name reaches a shell command line in askClaude.
+  if (!/^[\w.\-\[\]]+$/.test(String(o.model))) throw new Error('--model must be a plain model name');
   o.week = o.week || nextMonday(today);
   return o;
 }
 
-// Three attempts at one block. A request that throws counts as an attempt, not an abort.
-async function attempt(o, label, messages, check) {
-  let reason = '';
+// Three attempts at one block. A request that throws counts as an attempt, not an abort; three in a
+// row mean Claude is out of reach (logged out, usage limit), so the remaining blocks are not tried.
+async function attempt(o, label, [system, user], check) {
+  if (o.unreachable) return null;
+  let reason = '', failed = 0;
   for (let n = 1; n <= 3; n++) {
     let candidate;
-    try { candidate = await complete(o.endpoint, o.model, messages); }
-    catch (error) { reason = `request failed: ${error.message}`; console.warn(`${o.week} ${label} attempt ${n}: ${reason}`); continue; }
+    try { candidate = String(await o.ask(o.model, system.content, user.content)).trim(); }
+    catch (error) { failed++; reason = `request failed: ${error.message}`; console.warn(`${o.week} ${label} attempt ${n}: ${reason}`); continue; }
     reason = check(candidate);
     if (!reason) return candidate;
     console.warn(`${o.week} ${label} attempt ${n}: ${reason}`);
   }
   console.error(`${o.week} ${label}: omitted after 3 attempts (${reason})`);
+  if (failed === 3) o.unreachable = true;
   return null;
 }
 
-async function main(argv) {
-  const o = parseArgs(argv);
+async function main(argv, ask = askClaude) {
+  const o = {...parseArgs(argv), ask};
   const sheet = engine.weekSheet(o.week);
   if (sheet.status === 'not-monday') {
     const next = nextMonday(o.week);
     console.error(`${o.week} is not a Monday. Nearest: ${addDays(next, -7)} or ${next}.`);
     return 1;
   }
-  const alias = await servedAlias(o.endpoint);
-  if (alias !== o.model) { console.error(`Served model is "${alias}", not "${o.model}"; refusing to write.`); return 2; }
   fs.mkdirSync(o.out, {recursive: true});
   const file = path.join(o.out, `${o.week}.json`);
   // A block omitted after three attempts, or rejected by the proofreader, is a gap: a later run
@@ -268,26 +285,32 @@ async function main(argv) {
   let kept = {};
   if (fs.existsSync(file) && !o.force) { try { kept = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { kept = {}; } }
 
+  let last = {};
+  try { last = JSON.parse(fs.readFileSync(path.join(o.out, `${addDays(o.week, -7)}.json`), 'utf8')) || {}; } catch {}   // no issue last week
+
   const signs = {};
   for (const sg of sheet.signs) {
     const key = sg.sign.toLowerCase();
     if (typeof kept.signs?.[key] === 'string' && kept.signs[key]) { signs[key] = kept.signs[key]; continue; }
-    const text = await attempt(o, sg.sign, signMessages(sg, sheet), c => validateSign(c, sg));
+    const text = await attempt(o, sg.sign, signMessages(sg, sheet, Object.values({...kept.signs, ...signs}), last.signs?.[key]), c => validateSign(c, sg));
     if (text) signs[key] = text;
   }
   let overview = typeof kept.overview === 'string' ? kept.overview : '';
-  if (!overview) overview = await attempt(o, 'overview', overviewMessages(sheet), c => validateOverview(c, sheet)) || '';
+  if (!overview) overview = await attempt(o, 'overview', overviewMessages(sheet, last.overview), c => validateOverview(c, sheet)) || '';
   let subjects = Array.isArray(kept.subjects) && kept.subjects.length === 3 ? kept.subjects : [], preview = subjects.length ? kept.preview : '';
   if (!subjects.length) {
     const parsed = parseSubjects(await attempt(o, 'subjects', subjectsMessages(sheet, overview), c => validateSubjects(c, sheet)) || '');
     if (parsed) ({subjects, preview} = parsed);
   }
 
+  if (o.unreachable && !overview && !Object.keys(signs).length) return 2;   // nothing to save
+
   const {proof, originals, rejected, suggested} = kept;
   const out = {week: o.week, generated: new Date().toISOString(), model: o.model, overview, signs, subjects, preview,
     ...(proof && {proof}), ...(originals && {originals}), ...(rejected && {rejected}), ...(suggested && {suggested})};
   fs.writeFileSync(file, JSON.stringify(out, null, 1) + '\n');
   console.log(`${o.week}: ${Object.keys(signs).length}/12 signs, overview ${overview ? 'written' : 'missing'}, ${subjects.length} subjects`);
+  if (o.unreachable) return 2;
   return Object.keys(signs).length >= 10 && overview ? 0 : 3;
 }
 
