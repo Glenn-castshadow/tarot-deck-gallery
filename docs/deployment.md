@@ -1,5 +1,25 @@
 # VPS deployment
 
+## 2026-12-21 No page text below 12px
+
+Deployed `e05906e` at Glenn's request ("Raise the smallest text to 12px next"; "Commit, publish and push to GitHub").
+Static files only.
+
+- About 240 sizes across 20 stylesheets went up to 12px, and the cards and labels the larger text crowded were refitted.
+  The rule and its exceptions (labels drawn inside chart wheels, printed sheets) are in `docs/SITE-STRUCTURE.md`.
+- `.cx-phase-toggle` on the Four Pillars chart was being laid out as a grid row; it is a normal pair of buttons now.
+
+**Release.** `/opt/tarot-game/releases/20261221-text-12px-e05906e`, a `cp -al` copy of
+`20261221-sign-horoscopes-fcc0587` with 292 files replaced. Rollback:
+`ln -sfn /opt/tarot-game/releases/20261221-sign-horoscopes-fcc0587 /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `?v=min12-1` on every stylesheet except `account.css`, `hub.css` and `fonts.css`, which did not change.
+
+**Validation.** Suite 780 of 780. All 292 served files match the commit; the previous release was confirmed untouched.
+Before release, 122 page views were compared old and new at phone and desktop size. On the live site twelve pages at
+phone size and six on desktop had no page text under 12px, no sideways scroll, no script errors and no failed files.
+Not checked: a real phone, Safari, or signed-in pages.
+
 ## 2026-12-21 Today's horoscope on the sign pages
 
 Deployed `fcc0587` at Glenn's request ("Add today's horoscope to the sign pages next"; "Commit, publish and push to
