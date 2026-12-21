@@ -1,5 +1,41 @@
 # VPS deployment
 
+## 2026-12-21 Faster phone pages, and HTTP/2 for the whole server
+
+Deployed `ce66bd6`, then `5388ca7`, at Glenn's request ("Speed up the phone loading next"; "Publish the phone changes
+and turn on HTTP/2"). Static files plus one nginx change.
+
+- The nine main pages carry the header, nav, footer and notice as HTML, written by
+  `tools/build_reference_pages.cjs` (see `docs/SITE-STRUCTURE.md`). Run it after changing `site-shell.js`.
+- `mobile-sections.js` runs right after the shell mount, so phones no longer paint every section open and then fold
+  them (layout shift 0.47 on `/tarot/`, now 0). See `docs/MOBILE-SECTIONS.md`.
+- The logo has 480px and 800px copies (`srcset`); the tarot deck picker uses `picker.webp` thumbnails. Regenerate
+  these if the logo or a deck's `cards/00.jpg` changes. `/tarot/` sends about 800 KB on a phone, was 2.8 MB.
+- The lotus animation is skipped on data saver or a connection the browser reports as 3g or slower. Safari reports
+  neither, so iPhones still fetch the 1 MB file.
+- The phone header picture is preloaded with `fetchpriority="high"`.
+
+**nginx.** `/etc/nginx/sites-available/ishtarinsights.com` now has `listen 443 ssl http2` (IPv4 and IPv6). On nginx
+1.24 that applies to the shared port, so **every HTTPS site on this server uses HTTP/2**; `nginx -t` prints a harmless
+"protocol options redefined" warning. The Ishtar block also sets `http2_max_concurrent_streams 10`: with the default
+128 the server split the line across all 59 files on `/charts/` and first paint went from 1.8 s to 2.5-3.4 s. The other
+sites keep 128. Rollback: `cp -p /etc/nginx/sites-available/ishtarinsights.com.before-http2
+/etc/nginx/sites-available/ishtarinsights.com && nginx -t && systemctl reload nginx`.
+
+**Releases.** `20261221-phone-speed-ce66bd6` (270 files replaced, 7 images added), then
+`20261221-header-priority-5388ca7` (266 pages replaced), each a `cp -al` copy of the one before. Rollback to before both:
+`ln -sfn /opt/tarot-game/releases/20261221-newsletter-closed-e702d1a /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `site-shell.js?v=25`, `hub.css?v=logo-wait-1`, `mobile-sections.css?v=4`,
+`mobile-sections.js?v=fold-first-1`.
+
+**Validation.** Suite 777 of 777. Every served file matches its commit; each previous release was confirmed untouched.
+Old and new were compared in a browser on all nine pages at phone and desktop size (folds, nav, section links). All 17
+HTTPS names on the server gave the same status and redirect before and after. Final live timings through a relay at
+1.6 Mbps, 150 ms and 4x CPU slowdown, main content / fully loaded, HTTP/1.1 then HTTP/2: `/` 2.1/3.1 then 2.2/2.8,
+`/charts/` 2.3/4.1 then 1.9/3.6, `/tarot/` 2.1/4.0 then 1.9/3.6, `/sky/` 2.1/4.1 then 1.6/3.9. Not checked: a real
+phone, Safari, or signed-in pages.
+
 ## 2026-12-21 Newsletter signup closed while sending is suspended
 
 Deployed `e702d1a` at Glenn's request ("Hide the newsletter signup"; "Commit, publish and push to GitHub").
