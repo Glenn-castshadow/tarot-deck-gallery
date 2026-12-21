@@ -119,7 +119,7 @@ function renderPage({url, section, title, description, image, crumbs, body}) {
     <link rel="canonical" href="${SITE + url}">
     <link rel="preload" href="/assets/fonts/dm-sans-latin-400-700.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/assets/fonts/playfair-display-latin-600-800.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/assets/celestial-hero-900.webp" as="image" type="image/webp" media="(max-width: 700px)">
+    <link rel="preload" href="/assets/celestial-hero-900.webp" as="image" type="image/webp" media="(max-width: 700px)" fetchpriority="high">
     <link rel="stylesheet" href="/assets/fonts/fonts.css?v=1">
     ${stylesheetLinks()}
     <script type="application/ld+json">${jsonLd({url, title: fullTitle, description, image, crumbs})}</script>
