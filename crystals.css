@@ -7,6 +7,7 @@
 .crystal-image-note { margin: 14px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
 .crystal-day { display: grid; grid-template-columns: minmax(96px, 160px) minmax(0, 1fr); gap: clamp(18px, 3vw, 36px); align-items: start; }
 .crystal-day h3 { margin: 0; color: var(--plum-dark); font: 700 clamp(26px, 3vw, 36px)/1.1 "Playfair Display", serif; }
+.crystal-day a { color: var(--plum); }
 .crystal-day p { max-width: 62ch; color: var(--ink); line-height: 1.7; }
 .crystal-keyword { margin: 4px 0 0; color: var(--plum); text-transform: uppercase; letter-spacing: .12em; font: 12px "DM Mono", monospace; }
 .crystal-prompt { font-style: italic; }

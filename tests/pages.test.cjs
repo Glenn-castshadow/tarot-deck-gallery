@@ -66,14 +66,14 @@ const DEPENDENCIES = {
   // `typeof IshtarStorage !== 'undefined' && typeof NatalEngine !== 'undefined'` gates the
   // window.BirthProfile install: no throw, but the shared profile silently never appears.
   'birth-profile.js': ['storage-preferences.js', 'natal-engine.js'],
-  'hub.js': ['site-shell.js', 'birth-lore.js', 'birth-profile.js'],
+  'hub.js': ['site-shell.js', 'share.js', 'birth-lore.js', 'birth-profile.js'],
   // `SiteShell.NAV`, `const {...} = BirthLore`, `BirthProfile.subscribe(render)`.
   // Astronomy is NOT listed: hub.js's only use sits inside a try/catch that returns null,
   // so the hub degrades rather than breaking, and the hub does load the vendor file anyway.
   'deck-archive.js': ['archive-decks.js'], // `const decks = ArchiveDecks`.
   // `const {majorArcana, localDateKey} = BirthLore`, `.map(TarotReadings.enrichMinor)`,
   // `IshtarStorage.getItem(...)` and `Rooms.register(...)`, all at module top level.
-  'tarot.js': ['birth-lore.js', 'tarot-readings.js', 'storage-preferences.js', 'rooms.js'],
+  'tarot.js': ['share.js', 'birth-lore.js', 'tarot-readings.js', 'storage-preferences.js', 'rooms.js'],
   // `const D=DivinationData, E=DivinationEngine, art=DivinationArt.emblem, PC=PlayingCards` on
   // line 3, and `Rooms.register` for the eight divination kinds. `typeof IChingLines !==
   // 'undefined'` guards every read of it (hexagramOutput and the I Ching study panel), so it
@@ -113,7 +113,7 @@ const DEPENDENCIES = {
   // `const {crystals, chakras} = CrystalData`, `BirthLore.*` (birthdayParts calls
   // `BirthdayInsights.parseDate`), `BirthProfile.subscribe` and `IshtarStorage.getItem` inside
   // attach(), which runs at load when #crystal-room is present.
-  'crystals.js': ['crystal-data.js', 'birth-lore.js', 'birth-profile.js', 'storage-preferences.js', 'birthday-insights.js'],
+  'crystals.js': ['share.js', 'crystal-data.js', 'birth-lore.js', 'birth-profile.js', 'storage-preferences.js', 'birthday-insights.js'],
   // natal-room.js loads on /charts/, /eastern/ and /sky/. `const {...} = BirthLore` and the
   // #birthday-output subscriber's `BirthProfile.subscribe` are unconditional; every section
   // attachment below is behind its own document.querySelector guard.
@@ -123,7 +123,7 @@ const DEPENDENCIES = {
     // The sky-portrait render: NatalChart.bigThree/report, SkyChart.glyph,
     // BirthdayInsights.chineseProfile -- all inside `if (!birthdayOutput) return;`.
     // ChartRooms.banner/saveControl in renderPortrait and Rooms.register, all inside if (birthdayOutput).
-    {when: 'birthday-output', needs: ['natal-chart.js', 'sky-chart.js', 'birthday-insights.js', 'chart-rooms.js', 'rooms.js']},
+    {when: 'birthday-output', needs: ['natal-chart.js', 'sky-chart.js', 'birthday-insights.js', 'chart-rooms.js', 'rooms.js', 'share.js']},
     {when: 'astrocartography-room', needs: ['astrocartography.js']},
     {when: 'celestial-extras', needs: ['celestial-extras.js']},
     {when: 'jyotish', needs: ['jyotish.js']},

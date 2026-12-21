@@ -355,7 +355,14 @@
     const kind = readingMode === "daily" ? "tarot-daily" : "tarot-spread";
     const signedIn = window.IshtarAccount?.state().signedIn;
     const label = signedIn ? "Save this reading to my journal" : "Sign in to save this reading";
-    readingOutput.insertAdjacentHTML("beforeend", `<p class="save-reading"><button type="button" data-save-reading="${kind}">${label}</button><span role="status" aria-live="polite"></span></p>`);
+    // A spread has no page of its own to link to, and may hold a private question: only the daily card is shared.
+    const daily = readingMode === "daily" ? loadedDaily || getDailyReading() : null;
+    const share = daily ? IshtarShare.button({
+      path: `/tarot/cards/${TarotReference.slug(daily.index)}/`,
+      text: `My tarot card${loadedDaily ? "" : " today"}: ${tarotCards[daily.index].name}${daily.orientation === "reversed" ? ", reversed" : ""}`,
+      label: "Share this card"
+    }) : "";
+    readingOutput.insertAdjacentHTML("beforeend", `<p class="save-reading"><button type="button" data-save-reading="${kind}">${label}</button><span role="status" aria-live="polite"></span>${share}</p>`);
   }
 
   function renderReading(animateDeal = false) {

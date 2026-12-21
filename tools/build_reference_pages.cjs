@@ -137,7 +137,8 @@ function renderPage({url, section, title, description, image, crumbs, body, scri
     </main>
     ${chrome.dialog}
     ${shell.notice}
-    ${chrome.scripts}${script ? `
+    ${chrome.scripts}
+    <script src="/share.js?v=1"></script>${script ? `
     ${script}` : ''}
   </body>
 </html>
@@ -146,6 +147,9 @@ function renderPage({url, section, title, description, image, crumbs, body, scri
 
 const pad = index => String(index).padStart(2, '0');
 const cardUrl = index => `/tarot/cards/${TarotReference.slug(index)}/`;
+
+// share.js shows it and fills in how to share; the page's own address is what is sent.
+const shareButton = '<button type="button" class="share-button" data-share="" hidden>Share this page</button>';
 
 function pager(previous, next) {
   return `<nav class="ref-pager" aria-label="Previous and next">
@@ -173,7 +177,7 @@ function cardPages() {
             <section><h2>Traditional attribution</h2><p>${esc(entry.attribution.line)}. Attributions follow the Golden Dawn with Waite's numbering.</p></section>
           </div>
         </div>
-        <p class="ref-cta"><a class="ref-button" href="/tarot/#tarot-readings">Draw a reading</a><a href="/tarot/?card=${slug}">Open ${esc(card.name)} in the card reference</a></p>
+        <p class="ref-cta"><a class="ref-button" href="/tarot/#tarot-readings">Draw a reading</a><a href="/tarot/?card=${slug}">Open ${esc(card.name)} in the card reference</a>${shareButton}</p>
         ${pager(near(i - 1), near(i + 1))}`;
     return {file: `tarot/cards/${slug}/index.html`, url: cardUrl(i), html: renderPage({url: cardUrl(i), section: 'tarot',
       title: `${card.name} tarot card meaning`, description: clip(entry.reference),
@@ -216,7 +220,7 @@ function hexagramPages() {
             <section><h2>The six lines, bottom to top</h2><p>A changing line is read on its own. These are original reflections written for this site, not a translation.</p>${lines}</section>
           </div>
         </div>
-        <p class="ref-cta"><a class="ref-button" href="/divination/">Cast a hexagram</a></p>
+        <p class="ref-cta"><a class="ref-button" href="/divination/">Cast a hexagram</a>${shareButton}</p>
         ${pager(near(i - 1), near(i + 1))}`;
     return {file: `divination/i-ching/hexagram-${hex.number}/index.html`, url: hexagramUrl(hex.number), html: renderPage({
       url: hexagramUrl(hex.number), section: 'divination', title: `Hexagram ${hex.number} ${hex.name} (${hex.keyword}): I Ching meaning and lines`,
@@ -260,7 +264,7 @@ function signPages() {
         <dl class="ref-facts">${facts.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl>
         <section><h2>${esc(sign.name)} in brief</h2><p>${esc(sign.horoscope)}</p></section>
         ${card >= 0 ? `<section><h2>${esc(sign.name)} in the tarot</h2><p>In the Golden Dawn attributions ${esc(sign.name)} belongs to <a href="${cardUrl(card)}">${esc(TarotReference.name(card))}</a>.</p></section>` : ''}
-        <p class="ref-cta"><a class="ref-button" href="/charts/#birthday-room">Find your rising sign with a birth chart</a></p>
+        <p class="ref-cta"><a class="ref-button" href="/charts/#birthday-room">Find your rising sign with a birth chart</a>${shareButton}</p>
         ${pager(near(i - 1), near(i + 1))}`;
     return {file: `sky/signs/${slug}/index.html`, url: url(sign), html: renderPage({url: url(sign), section: 'sky',
       title: `${sign.name} zodiac sign: dates, element and ruler`,
@@ -307,7 +311,7 @@ function crystalPages() {
           </div>
         </div>
         ${kin.length ? `<h2>Stones that share a chakra</h2><ul class="ref-index">${kin.map(o => `<li><a href="${crystalUrl(o.slug)}">${esc(o.name)}</a><small>${esc(o.keyword)}</small></li>`).join('')}</ul>` : ''}
-        <p class="ref-cta"><a class="ref-button" href="/crystals/#crystal-day">Today's crystal</a><a href="/crystals/#crystal-library">Browse all crystals</a></p>
+        <p class="ref-cta"><a class="ref-button" href="/crystals/#crystal-day">Today's crystal</a><a href="/crystals/#crystal-library">Browse all crystals</a>${shareButton}</p>
         ${pager(near(i - 1), near(i + 1))}`;
     return {file: `crystals/${c.slug}/index.html`, url, html: renderPage({url, section: 'crystals',
       title: `${c.name} crystal meaning and properties`, description: clip(`${c.meaning} ${c.properties.emotional}`),

@@ -122,6 +122,7 @@
 .natal-notice { margin: 0 0 24px; padding: 17px 19px; border-left: 2px solid var(--atlas-gold); background: rgba(239,209,154,.06); color: #d1e0e4; font-size: 13px; line-height: 1.7; }
 .natal-notice strong { display: block; margin-bottom: 5px; color: var(--atlas-gold); font-weight: 500; }
 .natal-big-three { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 17px; margin-bottom: 24px; }
+.natal-share { margin: 0 0 24px; }
 .natal-big-three button { min-width: 0; text-align: left; padding: 17px 20px; border: 1px solid var(--atlas-line); background: rgba(161,215,210,.045); color: var(--cream); }
 .natal-big-three button:hover { border-color: var(--atlas-gold); background: rgba(239,209,154,.08); }
 .natal-big-three span { display: block; color: var(--atlas-teal); font: 12px "DM Mono", monospace; text-transform: uppercase; letter-spacing: .1em; }

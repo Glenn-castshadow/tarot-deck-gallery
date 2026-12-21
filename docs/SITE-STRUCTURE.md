@@ -90,7 +90,7 @@ has no `[data-fold]` markup for that module to act on). The table below is the e
 page table but present in the file is called out.
 
 **`/` (hub):** `site-shell.js` → `rooms.js` → `storage-preferences.js` →
-`account-core.js` → `account.js` → `birthday-insights.js` →
+`account-core.js` → `account.js` → `share.js` → `birthday-insights.js` →
 `vendor/astronomy-engine/astronomy.browser.min.js` → `natal-engine.js` →
 `birth-lore.js` → `birth-profile.js` → `hub.js`. The today strip's "Today's crystal"
 item, written into `today.innerHTML` by `hub.js`'s `render()`, is fixed copy linking
@@ -98,11 +98,11 @@ to `/crystals/#crystal-day`, not a computed stone — the hub does not load
 `crystal-data.js`.
 
 **`/tarot/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
-`account-core.js` → `account.js` → `archive-decks.js` → `tarot-readings.js` →
+`account-core.js` → `account.js` → `share.js` → `archive-decks.js` → `tarot-readings.js` →
 `tarot-reference.js` → `birth-lore.js` → `deck-archive.js` → `tarot.js`.
 
 **`/sky/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
-`account-core.js` → `account.js` → `birthday-insights.js` →
+`account-core.js` → `account.js` → `share.js` → `birthday-insights.js` →
 `vendor/astronomy-engine/astronomy.browser.min.js` → `natal-engine.js` →
 `daily-horoscope-engine.js` → `daily-horoscope.js` → `birth-lore.js` →
 `birth-profile.js` → `natal-room.js` → `sky-calendar-engine.js` →
@@ -112,7 +112,7 @@ harmless: that block only adds a listener, and `sky-calendar.js` registers its r
 first `ishtar-account-change` fires.
 
 **`/charts/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
-`account-core.js` → `account.js` → `newsletter.js` → `birthday-insights.js` →
+`account-core.js` → `account.js` → `share.js` → `newsletter.js` → `birthday-insights.js` →
 `birthplace-search.js` → `vendor/astronomy-engine/astronomy.browser.min.js` →
 `natal-engine.js` → `chart-rooms.js` → `natal-chart.js` → `relationship-charts-engine.js` →
 `relationship-charts.js` → `sky-chart.js` → `astrocartography-engine.js` →
@@ -141,7 +141,7 @@ first `ishtar-account-change` fires.
 `divination-art.js` → `playing-cards.js` → `iching-lines.js` → `divination.js`.
 
 **`/crystals/`:** `site-shell.js` → `mobile-sections.js` → `rooms.js` → `storage-preferences.js` →
-`account-core.js` → `account.js` → `birthday-insights.js` →
+`account-core.js` → `account.js` → `share.js` → `birthday-insights.js` →
 `vendor/astronomy-engine/astronomy.browser.min.js` → `natal-engine.js` →
 `birth-lore.js` → `birth-profile.js` → `crystal-data.js` → `crystals.js`. No `birth-form.js` or `birthplace-search.js` — "Your stones"
 reads the birth profile set elsewhere, it does not collect one itself.
@@ -366,6 +366,14 @@ Three more index pages exist outside the shell-mounted pages above, generated (n
 hand-written) from the site's own data modules: `/tarot/cards/`, `/divination/i-ching/`
 and `/sky/signs/`. See `docs/REFERENCE-PAGES.md` for the full URL scheme, the build
 commands and what triggers a rebuild.
+
+## Sharing
+
+`share.js` puts a share button on today's horoscope (hub and sky page), the daily tarot card, today's crystal, the big
+three on `/charts/` and every single card, hexagram, sign and crystal page. `IshtarShare.button({path, text, label})`
+returns the HTML; `path` should be a page that shows the shared thing, because its preview image is what people see. It
+opens the browser's share menu, or copies the link. Spreads are left out: they have no page of their own and may hold a
+private question.
 
 ## Text size
 

@@ -44,7 +44,7 @@
     horoscope.innerHTML = `<p class="section-kicker">Your daily horoscope · ${esc(new Intl.DateTimeFormat(undefined, {weekday: 'long', month: 'long', day: 'numeric'}).format(now))}</p>
       <div class="hub-horoscope-head"><h2 id="hub-horoscope-title"></h2><label class="sr-only" for="hub-sign">Your Sun sign</label><select id="hub-sign"><option value="">Choose your sign</option>${zodiacSigns.map((z, i) => `<option value="${i}">${z.symbol} ${z.name}</option>`).join('')}</select></div>
       <div class="hub-horoscope-reading" aria-live="polite"></div>
-      <p class="hub-horoscope-links"><a data-hub-sky href="/sky/#daily-horoscope">More on today's sky →</a><a href="/charts/#birthday-room">Your birth chart →</a></p>`;
+      <p class="hub-horoscope-links"><a data-hub-sky href="/sky/#daily-horoscope">More on today's sky →</a><a href="/charts/#birthday-room">Your birth chart →</a><span data-hub-share></span></p>`;
     horoscope.addEventListener('change', event => {
       if (event.target.id !== 'hub-sign') return;
       if (event.target.value === '') IshtarStorage.removeItem(signKey); else IshtarStorage.setItem(signKey, event.target.value);
@@ -67,6 +67,8 @@
     horoscope.querySelector('#hub-horoscope-title').textContent = sign ? `${sign.symbol} ${sign.name}` : 'Choose your sign';
     horoscope.querySelector('#hub-sign').value = sign ? String(zodiacSigns.indexOf(sign)) : '';
     horoscope.querySelector('[data-hub-sky]').href = sign ? `/sky/?sign=${key}#daily-horoscope` : '/sky/#daily-horoscope';
+    horoscope.querySelector('[data-hub-share]').innerHTML = text
+      ? IshtarShare.button({path: `/sky/signs/${key}/`, text: `Today’s horoscope for ${sign.name}`, label: 'Share this horoscope'}) : '';
     horoscope.querySelector('.hub-horoscope-reading').innerHTML = text ? text.split(/\n\s*\n/).map(p => `<p>${esc(p)}</p>`).join('')
       : sign && readings === undefined ? ''
       : `<p class="hub-horoscope-note">${sign ? 'Today’s reading is on the sky page.' : 'Pick your sign to read today’s horoscope. No birth details needed.'}</p>`;

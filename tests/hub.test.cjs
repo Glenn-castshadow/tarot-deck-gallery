@@ -23,12 +23,13 @@ function mount({fetch, stored = null} = {}) {
     fetch: (url, init) => { requested.push(url); return fetch(url, init); },
     document: {querySelector: selector => ({'#hub-horoscope': horoscope, '#hub-today': today}[selector] || null)},
     SiteShell: {mark: () => '', PATH_MARKS: {}, NAV: []},
+    IshtarShare: {button: ({path}) => `share ${path}`},
     BirthLore: {zodiacSigns: NAMES.map(name => ({name, symbol: '*'})), moonNames: [], birthdayParts: () => null, zodiacFor: () => null},
     IshtarStorage: {getItem: key => store.has(key) ? store.get(key) : null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key)},
     BirthProfile: {subscribe: callback => callback(null)}});
   vm.runInContext(fs.readFileSync(require.resolve('../hub.js'), 'utf8'), context);
   return {reading: horoscope.querySelector('.hub-horoscope-reading'), title: horoscope.querySelector('#hub-horoscope-title'),
-    select: horoscope.querySelector('#hub-sign'), sky: horoscope.querySelector('[data-hub-sky]'), requested,
+    select: horoscope.querySelector('#hub-sign'), sky: horoscope.querySelector('[data-hub-sky]'), share: horoscope.querySelector('[data-hub-share]'), requested,
     pick(value) { horoscope.listeners.change({target: {id: 'hub-sign', value: String(value)}}); }};
 }
 const ok = signs => async () => ({ok: true, json: async () => ({day: DAY, signs})});
@@ -42,6 +43,7 @@ test('the hub shows the stored sign\'s reading as escaped paragraphs and links t
   assert.equal(page.title.textContent, '* Sagittarius');
   assert.equal(page.select.value, '8');
   assert.equal(page.sky.href, '/sky/?sign=sagittarius#daily-horoscope');
+  assert.equal(page.share.innerHTML, 'share /sky/signs/sagittarius/');
 });
 
 test('with no sign the hub invites a choice, and choosing one shows its reading without a second request', async () => {

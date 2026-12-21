@@ -45,7 +45,7 @@
     document.querySelector('#crystal-day-output').innerHTML = `<div class="crystal-day">
       <img class="crystal-image" src="${thumb(today)}" width="320" height="320" alt="AI-generated depiction of ${esc(today.name)}" decoding="async">
       <div><h3>${esc(today.name)}</h3><p class="crystal-keyword">${esc(today.keyword)}</p><p>${esc(today.meaning)}</p>
-      <p class="crystal-prompt">${esc(today.prompt)}</p><p><a href="/crystals/${today.slug}/">Read about ${esc(today.name)} ↗</a></p></div></div>`;
+      <p class="crystal-prompt">${esc(today.prompt)}</p><p><a href="/crystals/${today.slug}/">Read about ${esc(today.name)} ↗</a></p><p>${IshtarShare.button({path: `/crystals/${today.slug}/`, text: `Today’s crystal: ${today.name}`, label: 'Share this crystal'})}</p></div></div>`;
 
     const form = document.querySelector('#crystal-filters');
     const options = list => list.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('');

@@ -99,6 +99,10 @@
     natalPrintFocus = false;
   });
   let restored = null;   // {birth, natal} while a saved chart is open
+  // The three signs only: no date, time, place or degrees leave the page.
+  const shareBigThree = (model, saved) => `<p class="natal-share">${IshtarShare.button({path: '/charts/', label: 'Share these three signs',
+    text: `${saved ? 'Big three' : 'My big three'}: ${model.points[0].sign} Sun, ${model.points[1].sign} Moon, ${model.axes[0].sign} rising`})}</p>`;
+
   function renderPortrait(state, saved) {
     if (!birthdayOutput) return;
     const parts = birthdayParts(state?.profile?.birthday);
@@ -145,7 +149,7 @@
     ];
     birthdayOutput.innerHTML = `<div id="birthday-sky" class="birthday-view sky-summary">
       ${saved ? ChartRooms.banner(`Saved chart · cast for ${ChartRooms.describe(saved.birth)}`, {live: 'natal'}) : ''}
-      ${natalModel ? NatalChart.bigThree(natalModel) : `<div class="natal-notice" role="status"><strong>Your full natal chart</strong><p>${escapeHTML(natal.message)}</p></div>`}
+      ${natalModel ? NatalChart.bigThree(natalModel) + shareBigThree(natalModel, saved) : `<div class="natal-notice" role="status"><strong>Your full natal chart</strong><p>${escapeHTML(natal.message)}</p></div>`}
       <div class="celestial-portrait">
         <div class="sky-chart-wrap"><button type="button" class="sky-chart-launch" ${natalModel ? 'data-open-natal="point" data-natal-key="Sun" aria-label="Explore your full natal chart"' : `data-open-sky="${sign.name}" aria-label="Explore your ${sign.name} sky chart"`}>${natalModel ? NatalChart.renderWheel(natalModel) : SkyChart.render(zodiacSigns,sign.name)}<span class="sky-chart-invitation"><span aria-hidden="true">⌕</span> ${natalModel ? "Explore your natal chart" : "Explore your zodiac guide"} <span aria-hidden="true">↗</span></span></button><p class="sky-chart-caption">${natalModel ? "Planets · houses · aspects · open to zoom & explore" : "Symbolic zodiac guide · birth time and location needed for a natal chart"}</p></div>
         <article class="horoscope-card"><p class="reading-label">Your sun sign · ${natalModel ? "calculated natal chart" : "birthday horoscope"}</p><h4>${sign.name}</h4><p class="zodiac-line">${dateLabel}${timeLabel}${placeLabel}</p><div class="sky-traits"><span><i aria-hidden="true">${elementMarks[sign.element]}</i> ${sign.element}</span><span>${sign.modality}</span><span>${decan}</span></div><div class="horoscope-copy"><p>${sign.horoscope}</p></div><p class="sky-mantra">${sign.mantra}<span aria-hidden="true">✦</span></p></article>
