@@ -6,6 +6,7 @@
 .dh-header p:last-child { max-width: 620px; color: #bccdce; font-size: 14px; line-height: 1.7; }
 .dh-emblem { position: relative; font: 80px serif; color: #d9c18e; padding: 0 15px; }
 .dh-emblem span { position: absolute; top: 12px; right: 0; font-size: 24px; }
+.daily-horoscope a { color: #e4cc94; }
 .dh-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin: 26px 0; }
 .dh-controls label { font-size: 12px; color: #c2cecc; }
 .daily-horoscope select, .daily-horoscope button { display: block; color: #f4e8d1; background: #0c222e; border: 1px solid #728e87; padding: 12px 15px; font: 16px "DM Sans", sans-serif; max-width: 100%; }

@@ -10,7 +10,7 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const SITE = 'https://ishtarinsights.com';
-const LASTMOD = '2026-09-24';
+const LASTMOD = '2026-12-21';
 
 const SiteShell = require('../site-shell.js');
 const TarotReference = require('../tarot-reference.js');

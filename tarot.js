@@ -226,6 +226,7 @@
       container.querySelector(".revealed-copy").hidden = false;
       container.querySelector(".reading-copy").setAttribute("aria-live", "polite");
     } else updateSpreadReport(Number(slot));
+    appendSaveControl();
   }
 
   const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -347,7 +348,9 @@
     nextButton?.focus({ preventScroll: true });
   }
 
+  // Offered once a card is turned over: from a render that already shows one, or from the first reveal.
   function appendSaveControl() {
+    if (!(readingMode === "daily" ? dailyRevealed() : revealedSpread.size) || readingOutput.querySelector(".save-reading")) return;
     const kind = readingMode === "daily" ? "tarot-daily" : "tarot-spread";
     const signedIn = window.IshtarAccount?.state().signedIn;
     const label = signedIn ? "Save this reading to my journal" : "Sign in to save this reading";

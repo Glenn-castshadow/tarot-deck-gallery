@@ -143,3 +143,5 @@
 .tarot-options legend { padding: 0 6px; color: #e1caac; font-size: 12px; }
 .tarot-options label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .tarot-options input { accent-color: #d0a76b; width: 16px; height: 16px; }
+/* The tilted deck hangs below its own box; keep the save button clear of it. */
+.daily-reading + .save-reading { margin-top: 46px; }

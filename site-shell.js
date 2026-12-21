@@ -82,7 +82,7 @@
         </div>
         <nav class="footer-lookup" aria-labelledby="footer-lookup-title">
           <p id="footer-lookup-title">Look something up</p>
-          <a href="/tarot/cards/">Tarot card meanings</a><a href="/sky/signs/">Zodiac signs</a><a href="/divination/i-ching/">I Ching hexagrams</a>
+          <a href="/tarot/cards/">Tarot card meanings</a><a href="/sky/signs/">Zodiac signs</a><a href="/divination/i-ching/">I Ching hexagrams</a><a href="/crystals/#crystal-library">Crystal meanings</a>
         </nav>
         <nav class="footer-links" aria-label="About this site">
           <a href="/about.html">About</a><a href="/about.html#contact">Contact</a><a href="/privacy.html">Privacy</a><a href="/cookie-policy.html">Cookies &amp; browser storage</a><button type="button" class="text-button" data-storage-settings>Cookie settings</button>

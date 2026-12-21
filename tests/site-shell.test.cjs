@@ -52,9 +52,9 @@ test('the compact header can demote its title so a generated page owns the h1', 
   assert.match(SiteShell.render({page: 'tarot', variant: 'compact'}).header, /<h1>Tarot<\/h1>/);
 });
 
-test('the footer links the three reference indexes', () => {
+test('the footer links the reference indexes and the crystal library', () => {
   const {footer} = SiteShell.render({page: 'sky', variant: 'compact'});
-  for (const href of ['/tarot/cards/', '/sky/signs/', '/divination/i-ching/', '/about.html', '/about.html#contact', '/privacy.html']) {
+  for (const href of ['/tarot/cards/', '/sky/signs/', '/divination/i-ching/', '/crystals/#crystal-library', '/about.html', '/about.html#contact', '/privacy.html']) {
     assert.ok(footer.includes(`href="${href}"`), `footer lacks ${href}`);
   }
 });
