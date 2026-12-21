@@ -41,6 +41,7 @@
       return matchesFilter && (!query || haystack.includes(query));
     });
     gallery.innerHTML = filtered.map(cardTemplate).join("");
+    window.MobileSections?.showFirst(gallery, 6, 12);
     emptyState.hidden = filtered.length > 0;
     resultCount.textContent = `${filtered.length} result${filtered.length === 1 ? "" : "s"}`;
     resultTitle.textContent = query ? `Results for “${search.value.trim()}”` : active === "all" ? "Every deck, every lineage" : active === "new" ? "New arrivals in the archive" : active === "historical" ? "History in the hands" : "Modern ways of seeing";

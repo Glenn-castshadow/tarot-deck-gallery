@@ -36,6 +36,15 @@ hidden content container. Enter and Space activate it. Desktop uses
 open and the mobile headings hidden. Breakpoint changes keep focused content
 available; print opens the containers and restores them afterward.
 
+## Long lists
+
+`MobileSections.showFirst(grid, first, step)` shows a list's first items on a phone, with a **Show more** button for the
+rest. The crystal library starts with 20 of 100, the deck archive with 6 of 32 and the card browser with 12 of 79. Call
+it after every redraw; it goes back to the first items, so a new filter or search starts at the top. All items stay in
+the page and only `mobile-sections.css` hides the later ones, so desktop, print and search engines get the full list.
+Showing more moves focus to the first new item. `showItem(item)` opens a list as far as an item that is about to take
+focus, as when the card viewer closes on a card further down.
+
 ## Verification
 
 - Compared the same 390px page with a saved profile: initial document height

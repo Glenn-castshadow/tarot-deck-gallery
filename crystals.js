@@ -56,6 +56,7 @@
     function renderGrid() {
       const list = filter(byName, Object.fromEntries(new FormData(form)));
       grid.innerHTML = list.map(card).join('');
+      window.MobileSections?.showFirst(grid, 20, 40);
       count.textContent = `${list.length} of ${crystals.length} crystals`;
     }
     form.addEventListener('input', renderGrid);

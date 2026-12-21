@@ -131,6 +131,7 @@
         <span class="ishtar-card-group">${group}</span><span class="ishtar-card-name">${name}</span>
       </button>`;
     }).join("");
+    window.MobileSections?.showFirst(ishtarGrid, 12, 30);
     document.querySelectorAll("[data-ishtar-filter]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.ishtarFilter === ishtarFilter));
     });
@@ -446,7 +447,9 @@
     forgetCardInUrl();
     if (card) {
       const selector = card.browsing ? `[data-ishtar-card="${card.index}"]` : `[data-card-view="${card.index}"]`;
-      document.querySelector(selector)?.focus({ preventScroll: true });
+      const opener = document.querySelector(selector);
+      window.MobileSections?.showItem(opener);
+      opener?.focus({ preventScroll: true });
     }
   });
   dialog.addEventListener("keydown", event => {

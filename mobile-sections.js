@@ -4,6 +4,7 @@ window.MobileSections = (() => {
   const phone = matchMedia('(max-width: 700px)');
   const states = new Map();
   const folds = new Set();
+  const lists = new WeakMap();
   let serial = 0, observer, returnButton, activeMain = '', enhancing = false;
 
   function apply(fold) {
@@ -120,6 +121,39 @@ window.MobileSections = (() => {
     parents.forEach(fold => setOpen(fold, true));
     return target.closest('.mobile-fold')?.firstElementChild.firstElementChild || target;
   }
+  // A long grid shows its first few items on a phone, with a button for the rest. Every item stays in
+  // the page: mobile-sections.css hides the later ones on phones only. Call it again after each redraw.
+  function showFirst(grid, first, step) {
+    if (!lists.has(grid)) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'show-more';
+      button.addEventListener('click', () => {
+        const next = grid.children[lists.get(grid).shown];
+        lists.get(grid).shown += lists.get(grid).adds;
+        drawList(grid);
+        (next.matches('a, button') ? next : next.querySelector('a, button'))?.focus({preventScroll: true});
+      });
+      grid.after(button);
+      lists.set(grid, {button, step});
+    }
+    lists.get(grid).shown = first;
+    drawList(grid);
+  }
+  function drawList(grid) {
+    const list = lists.get(grid), total = grid.children.length, left = total - list.shown;
+    // A short remainder comes along with this batch instead of costing another tap.
+    list.adds = left < list.step * 1.5 ? left : list.step;
+    Array.from(grid.children).forEach((item, index) => item.classList.toggle('is-later', index >= list.shown));
+    list.button.hidden = left <= 0;
+    list.button.innerHTML = `Show ${list.adds} more <small>${list.shown} of ${total} shown</small>`;
+  }
+  // Brings an item out of the hidden part of its list, so it can take focus.
+  function showItem(item) {
+    const grid = item?.parentElement;
+    if (!item?.classList.contains('is-later') || !lists.has(grid)) return;
+    lists.get(grid).shown = Array.from(grid.children).indexOf(item) + 1;
+    drawList(grid);
+  }
   function hashTarget(hash = location.hash) {
     if (!hash) return null;
     try { return document.getElementById(decodeURIComponent(hash.slice(1))) ||
@@ -213,6 +247,6 @@ window.MobileSections = (() => {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', settle, {once: true});
     else settle();
   }
-  return {init, enhance, reveal};
+  return {init, enhance, reveal, showFirst, showItem};
 })();
 MobileSections.init();
