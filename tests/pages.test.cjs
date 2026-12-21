@@ -243,3 +243,9 @@ test('no page text is set below 12px', () => {
   }
   assert.deepEqual(small, []);
 });
+
+// Google rechecks this file. Without it the site loses its Search Console reports.
+test('the Google Search Console ownership file is in place', () => {
+  const file = 'google587b774a7053900d.html';
+  assert.equal(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', file), 'utf8').trim(), `google-site-verification: ${file}`);
+});
