@@ -15,7 +15,7 @@
 .ho-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 25px 0 18px; }
 .ho-tabs button { position: relative; text-align: left; padding: 18px 15px 18px 54px; font-size: 15px; }
 .ho-tabs button > span { position: absolute; left: 16px; top: 19px; font: 24px serif; color: #d8c085; }
-.ho-tabs small { display: block; font-size: 11px; color: #a9c0c0; margin-top: 6px; }
+.ho-tabs small { display: block; font-size: 12px; color: #a9c0c0; margin-top: 6px; }
 .ho-tabs button[aria-pressed="true"] { border-color: #d8bd86; background: #cfb77e14; box-shadow: inset 0 -3px #d8bd86; }
 
 .ho-view[hidden] { display: none; }
@@ -23,7 +23,7 @@
 .ho-view-heading h4 { margin: 6px 0 0; font: 500 27px/1.25 "Playfair Display",serif; }
 
 .ho-question-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 15px; align-items: end; padding: 20px; background: #0a202a; margin: 24px 0; }
-.ho-question-form label { display: block; font-size: 11px; color: #b4c8c7; }
+.ho-question-form label { display: block; font-size: 12px; color: #b4c8c7; }
 .ho-question-form label small { color: #9db4b6; }
 .ho-question-form input, .ho-question-form select, .ho-question-form textarea { margin-top: 8px; width: 100%; font-size: 16px; }
 .ho-question-field { grid-column: 1/-1; }
@@ -35,7 +35,7 @@
 .ho-question-form .city-suggestions button, .ho-question-form .city-suggestions button strong { color: #f1e8d8; }
 .ho-question-form .city-suggestions button span { color: #a9bfc0; }
 .ho-question-form .city-suggestions button:hover, .ho-question-form .city-suggestions button[aria-selected="true"] { background: #305154; }
-.ho-custom-place { grid-column: 1/-1; font-size: 11px; }
+.ho-custom-place { grid-column: 1/-1; font-size: 12px; }
 .ho-custom-place fieldset { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 12px; border: 0; padding: 15px 0; min-width: 0; }
 .ho-custom-place fieldset:disabled { opacity: .45; }
 .ho-manual-toggle { display: flex !important; gap: 10px; align-items: center; margin-top: 15px; }
@@ -62,7 +62,7 @@
 .ho-consideration.is-present { border-color: #d8c48c; }
 .ho-consideration h5 { margin: 0 0 6px; font: 500 15px/1.3 "Playfair Display",serif; color: #e5d5a3; }
 .ho-consideration p { color: #bed0cc; font-size: 12px; line-height: 1.7; }
-.ho-consideration small { display: block; margin-top: 6px; color: #a5bdbc; font-size: 10px; }
+.ho-consideration small { display: block; margin-top: 6px; color: #a5bdbc; font-size: 12px; }
 
 .ho-sig-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-top: 16px; }
 .ho-sig-card { padding: 16px 18px; background: #0b232d; border: 1px solid #6b8e8833; min-width: 0; }
@@ -75,7 +75,7 @@
 .ho-dignity-tally dd { margin: 0; }
 .ho-tally { font: 12px "DM Mono",monospace; color: #d8c085; }
 .ho-as-sig { margin-top: 10px; color: #bed0cc; font-size: 13px; line-height: 1.7; }
-.ho-glossary { margin-top: 10px; font-size: 11px; }
+.ho-glossary { margin-top: 10px; font-size: 12px; }
 .ho-glossary p { margin-top: 8px; color: #a8c0bd; line-height: 1.6; }
 
 .ho-closing { margin-top: 18px; font: italic 15px/1.7 "Playfair Display",serif; color: #e0c58c; }
@@ -95,7 +95,7 @@
 .horary .cx-table-wrap tr[aria-current="true"] th { color: #e5d5a3; }
 
 .ho-elect-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 16px; }
-.ho-elect-form label { display: block; font-size: 11px; color: #b4c8c7; }
+.ho-elect-form label { display: block; font-size: 12px; color: #b4c8c7; }
 .ho-elect-form input { margin-top: 6px; font-size: 16px; }
 .ho-elect-place { margin-top: 10px; color: #adbec1; font-size: 12px; }
 
@@ -117,7 +117,7 @@
   .ho-tabs { gap: 5px; }
   .ho-tabs button { text-align: center; padding: 12px 5px; font-size: 12px; }
   .ho-tabs button > span { position: static; display: block; margin-bottom: 9px; }
-  .ho-tabs small { font-size: 9px; }
+  .ho-tabs small { font-size: 12px; }
   .ho-view-heading h4 { font-size: 25px; }
   .ho-custom-place fieldset { grid-template-columns: 1fr; }
   .ho-elect-form { width: 100%; }

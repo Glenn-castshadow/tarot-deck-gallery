@@ -13,7 +13,7 @@
 .jy-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin: 25px 0 18px; }
 .jy-tabs button { position: relative; text-align: left; padding: 18px 15px 18px 54px; font-size: 15px; }
 .jy-tabs button > span { position: absolute; left: 16px; top: 19px; font: 24px serif; color: #d8c085; }
-.jy-tabs small { display: block; font-size: 11px; color: #a9c0c0; margin-top: 6px; }
+.jy-tabs small { display: block; font-size: 12px; color: #a9c0c0; margin-top: 6px; }
 .jy-tabs button[aria-pressed="true"] { border-color: #d8bd86; background: #cfb77e14; box-shadow: inset 0 -3px #d8bd86; }
 
 .jy-profile-status { color: #c4cbbe; font-size: 12px; line-height: 1.6; }
@@ -42,19 +42,19 @@
 .jy-bhava-strip { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 10px; }
 .jy-bhava-card { padding: 12px; background: #0b232d; border: 1px solid #6b8e8833; font-size: 12px; color: #dfcfab; }
 .jy-bhava-card .jy-bhava-head { display: block; color: #e5d5a3; }
-.jy-bhava-card small { display: block; margin-top: 6px; font-size: 11px; line-height: 1.6; color: #a5bdbc; }
+.jy-bhava-card small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.6; color: #a5bdbc; }
 
 .jy-nakshatra-card { margin-top: 14px; padding: 18px 20px; background: #0b232d; border: 1px solid #6b8e8833; }
 .jy-nakshatra-card h4 { margin: 6px 0; font: 500 23px/1.3 "Playfair Display",serif; color: #e5d5a3; }
-.jy-nakshatra-meta { font-size: 11px; color: #a8c0bd; }
-.jy-nakshatra-keyword { margin-top: 10px; font: 11px "DM Mono",monospace; letter-spacing: .1em; text-transform: uppercase; color: #d8c085; }
-.jy-kicker { font: 10px "DM Mono",monospace; letter-spacing: .13em; text-transform: uppercase; color: #d8c085; }
+.jy-nakshatra-meta { font-size: 12px; color: #a8c0bd; }
+.jy-nakshatra-keyword { margin-top: 10px; font: 12px "DM Mono",monospace; letter-spacing: .1em; text-transform: uppercase; color: #d8c085; }
+.jy-kicker { font: 12px "DM Mono",monospace; letter-spacing: .13em; text-transform: uppercase; color: #d8c085; }
 .jy-kicker + p { padding-bottom: 14px; border-bottom: 1px solid #6b8e8833; }
 .jy-nakshatra-card > p:not(.acg-small-label):not(.jy-nakshatra-meta):not(.jy-nakshatra-keyword):not(.jy-kicker) { margin-top: 10px; color: #bed0cc; font-size: 13px; line-height: 1.8; }
 .jy-nakshatra-list { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
 .jy-nakshatra-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 12px; }
 .jy-nakshatra-list button[aria-pressed="true"] { border-color: #d8c48c; box-shadow: inset 0 -2px #d8c48c; }
-.jy-nakshatra-list small { color: #a9c0c0; font-size: 10px; }
+.jy-nakshatra-list small { color: #a9c0c0; font-size: 12px; }
 
 .jy-dasha-now { padding: 20px; background: #0b232d; border: 1px solid #6b8e8833; }
 .jy-dasha-now h4 { margin: 6px 0; font: 500 23px/1.3 "Playfair Display",serif; }
@@ -68,8 +68,8 @@
 .jy-dasha-block { flex-grow: 0; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px; text-align: center; background: linear-gradient(#1d3540,#0c242e); }
 .jy-dasha-block.is-now { border-color: #d8c48c; box-shadow: inset 0 -3px #d8c48c; }
 .jy-dasha-block[aria-pressed="true"] { background: #cfb77e14; }
-.jy-dasha-block small { font: 10px "DM Mono",monospace; color: #a8c0bd; }
-.jy-dasha-note { font-size: 11px; line-height: 1.7; color: #a8c0bd; margin-top: 14px; }
+.jy-dasha-block small { font: 12px "DM Mono",monospace; color: #a8c0bd; }
+.jy-dasha-note { font-size: 12px; line-height: 1.7; color: #a8c0bd; margin-top: 14px; }
 
 .jy-method-note { margin-top: 14px; color: #acc1c1; font-size: 12px; line-height: 1.8; }
 
@@ -97,7 +97,7 @@
   .jy-tabs { gap: 6px; }
   .jy-tabs button { text-align: center; padding: 12px 5px; font-size: 13px; }
   .jy-tabs button > span { position: static; display: block; margin-bottom: 8px; font-size: 20px; }
-  .jy-tabs small { font-size: 10px; }
+  .jy-tabs small { font-size: 12px; }
   .jy-date-controls input { flex: 1; width: 130px; }
   .jy-date-controls button { padding: 9px; }
   .jy-bhava-strip { grid-template-columns: 1fr 1fr; }

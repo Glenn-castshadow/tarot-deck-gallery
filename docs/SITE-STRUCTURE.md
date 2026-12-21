@@ -366,3 +366,10 @@ Three more index pages exist outside the shell-mounted pages above, generated (n
 hand-written) from the site's own data modules: `/tarot/cards/`, `/divination/i-ching/`
 and `/sky/signs/`. See `docs/REFERENCE-PAGES.md` for the full URL scheme, the build
 commands and what triggers a rebuild.
+
+## Text size
+
+No text on a page is set below 12px (Glenn's request, 2026-12-21); a test in `tests/pages.test.cjs` checks the
+stylesheets. Exceptions: labels drawn inside a chart (natal, two-chart, horary and Jyotish wheels), which scale with
+the drawing, and the printed keepsake sheets, which are sized in points. Letter-spaced DM Mono is wide at 12px: where a
+label sits in a narrow card, use DM Sans.

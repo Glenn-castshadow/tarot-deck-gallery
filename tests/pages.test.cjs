@@ -226,3 +226,20 @@ test('newsletter privacy names the delivery provider and what is shared', () => 
   assert.match(html, /confirmation email/i);
   assert.doesNotMatch(html, /no delivery provider|not shared with any/i);
 });
+
+test('no page text is set below 12px', () => {
+  // Labels drawn inside a chart scale with the drawing, and print sheets (.nk-*, pt sizes) are not screens.
+  const drawn = /\.wheel-center|\.chart-label/;
+  const small = [];
+  for (const file of fs.readdirSync(ROOT).filter(name => name.endsWith('.css'))) {
+    const css = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/@media print\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    for (const [, selector, body] of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      if (drawn.test(selector)) continue;
+      for (const [rule, size] of body.matchAll(/font(?:-size)?:\s*(?:(?:normal|italic|\d{3})\s+)*(\d*\.?\d+)px/g)) {
+        if (Number(size) < 12) small.push(`${file} ${selector.trim()} ${rule}`);
+      }
+    }
+  }
+  assert.deepEqual(small, []);
+});

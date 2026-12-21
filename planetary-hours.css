@@ -5,12 +5,12 @@
 .planetary-hours [hidden] { display: none !important; }
 .planetary-hours :where(p) { margin: 0; }
 
-.ph-heading .section-kicker { color: #d9c18e; font: 11px/1.6 "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.ph-heading .section-kicker { color: #d9c18e; font: 12px/1.6 "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
 .ph-heading h3 { margin: 10px 0; font: 500 clamp(29px,3.5vw,44px)/1.2 "Playfair Display", serif; }
 .ph-heading p:last-child { max-width: 700px; color: #bccdce; font-size: 14px; line-height: 1.7; }
 
 .ph-form { display: grid; grid-template-columns: minmax(150px, 200px) minmax(0, 1fr) auto; gap: 14px 18px; align-items: start; margin: 26px 0 22px; }
-.ph-form label { display: grid; gap: 8px; color: #d9c18e; font: 10px/1.4 "DM Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.ph-form label { display: grid; gap: 8px; color: #d9c18e; font: 12px/1.4 "DM Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
 .ph-form input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #61787599; border-radius: 0; background: #0b1c23; color: #f4e8d1; font: 15px "DM Sans", sans-serif; color-scheme: dark; }
 .ph-form input:focus-visible, .ph-form button:focus-visible { outline: 2px solid #e6b17e; outline-offset: 2px; }
 .ph-form button[type="submit"] { align-self: start; min-height: 44px; margin-top: 22px; padding: 10px 18px; border: 1px solid #e6b17e; background: #e6b17e; color: #2e193a; font: 500 14px "DM Sans", sans-serif; cursor: pointer; }
@@ -25,7 +25,7 @@
 .ph-form .city-search-status { min-height: 18px; margin-top: 8px; color: #adbec1; font-size: 12px; line-height: 1.4; }
 
 .ph-now { margin-bottom: 20px; padding: clamp(16px, 2.4vw, 26px); border: 1px solid #e6b17e66; background: #0b1c23; }
-.ph-label { color: #d9c18e; font: 10px/1.6 "DM Mono", monospace; letter-spacing: .12em; text-transform: uppercase; }
+.ph-label { color: #d9c18e; font: 12px/1.6 "DM Mono", monospace; letter-spacing: .12em; text-transform: uppercase; }
 .ph-now-ruler { margin-top: 6px; font: 500 clamp(26px, 3.2vw, 38px)/1.2 "Playfair Display", serif; }
 .ph-now-ruler span { color: #e6b17e; }
 .ph-now-span { margin-top: 6px; color: #bccdce; font-size: 14px; }
@@ -35,7 +35,7 @@
 
 .ph-table-wrap { overflow-x: auto; margin-top: 14px; }
 .ph-table-wrap table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
-.ph-table-wrap caption { caption-side: top; padding-bottom: 8px; color: #d9c18e; font: 10px/1.6 "DM Mono", monospace; letter-spacing: .12em; text-align: left; text-transform: uppercase; }
+.ph-table-wrap caption { caption-side: top; padding-bottom: 8px; color: #d9c18e; font: 12px/1.6 "DM Mono", monospace; letter-spacing: .12em; text-align: left; text-transform: uppercase; }
 .ph-table-wrap th, .ph-table-wrap td { padding: 10px 12px; border-bottom: 1px solid #6b8e8844; white-space: nowrap; }
 .ph-table-wrap thead th { color: #d9c18e; font-weight: 400; }
 .ph-table-wrap tbody th { color: #bccdce; font-weight: 400; }
