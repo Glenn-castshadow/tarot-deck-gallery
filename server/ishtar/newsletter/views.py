@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import mailchimp
+from . import mailpoet
 from .models import Subscriber
 
 logger = logging.getLogger('newsletter')
@@ -30,37 +30,35 @@ def clean_email(value):
 
 
 def safely(call, *args, **kwargs):
-    """Mailchimp must never fail a signup; sync_mailchimp repairs whatever this drops."""
+    """MailPoet must never fail a signup; sync_mailpoet repairs whatever this drops."""
     try:
         call(*args, **kwargs)
     except Exception as error:
-        # The exception type only: SDK messages can carry the address.
-        logger.warning('mailchimp %s failed: %s', getattr(call, '__name__', 'call'), type(error).__name__)
+        # The exception type only: an error message can carry the address.
+        logger.warning('mailpoet %s failed: %s', getattr(call, '__name__', 'call'), type(error).__name__)
 
 
 def clean_sign(value):
-    if value not in mailchimp.SIGNS:
+    if value not in mailpoet.SIGNS:
         raise ValueError('Choose one of the twelve signs.')
     return value
 
 
 def subscribe_email(email, sun_sign=''):
-    """Idempotent insert used by both the public endpoint and the account toggle."""
-    row, created = Subscriber.objects.get_or_create(email=email, defaults={
+    """Idempotent; used by both the public endpoint and the account toggle."""
+    # Signing up again is fresh consent: sync_mailpoet compares its time with when somebody left.
+    row, _ = Subscriber.objects.update_or_create(email=email, defaults={
         'consent_at': timezone.now(),
         'consent_version': settings.NEWSLETTER_CONSENT_VERSION,
         'consent_text': settings.NEWSLETTER_CONSENT_TEXT,
-        'sun_sign': sun_sign,
+        **({'sun_sign': sun_sign} if sun_sign else {}),
     })
-    if not created and sun_sign and row.sun_sign != sun_sign:
-        row.sun_sign = sun_sign
-        row.save(update_fields=['sun_sign'])
-    safely(mailchimp.push, row, resubscribe=True)
+    safely(mailpoet.push, row, resubscribe=True)
 
 
 def unsubscribe_email(email):
     if Subscriber.objects.filter(email=email).delete()[0]:
-        safely(mailchimp.remove, email)
+        safely(mailpoet.remove, email)
 
 
 def subscribe(data):
@@ -82,6 +80,20 @@ def unsubscribe(data):
     row = Subscriber.objects.filter(unsubscribe_token=data['token']).first()
     if row:
         unsubscribe_email(row.email)
+    return {'ok': True}
+
+
+def change_sign(data):
+    """The sign picker on the reader's private link. An unknown link is an error here: nothing was saved."""
+    if not isinstance(data, dict) or set(data) != {'token', 'sunSign'} or not isinstance(data['token'], str):
+        raise ValueError('Use the full link provided with your email.')
+    sign = data['sunSign'] and clean_sign(data['sunSign'])
+    row = Subscriber.objects.filter(unsubscribe_token=data['token']).first()
+    if row is None or not isinstance(sign, str):
+        raise ValueError('This link no longer works.')
+    row.sun_sign = sign
+    row.save(update_fields=['sun_sign'])
+    safely(mailpoet.push, row)
     return {'ok': True}
 
 
@@ -113,3 +125,4 @@ def public(handler):
 
 subscribe_view = public(subscribe)
 unsubscribe_view = public(unsubscribe)
+change_sign_view = public(change_sign)

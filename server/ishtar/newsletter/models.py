@@ -2,7 +2,7 @@ import secrets
 
 from django.db import models
 
-from .mailchimp import SIGNS
+from .mailpoet import SIGNS
 
 
 def new_token():

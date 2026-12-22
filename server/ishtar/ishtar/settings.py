@@ -156,14 +156,13 @@ else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 NEWSLETTER_ORIGINS = set(o for o in os.environ.get('NEWSLETTER_ORIGINS', 'https://ishtarinsights.com,https://www.ishtarinsights.com,http://localhost:8000,http://127.0.0.1:8000').split(',') if o)
-NEWSLETTER_CONSENT_VERSION = '2026-09-18-v2'
-NEWSLETTER_CONSENT_TEXT = 'Yes, email me the Ishtar Insights newsletter and occasional updates about new readings and features. Emails are sent through Mailchimp.'
-# Empty key = every newsletter.mailchimp call is a no-op, so dev and tests stay offline.
-MAILCHIMP_API_KEY = os.environ.get('MAILCHIMP_API_KEY', '')
-MAILCHIMP_SERVER = os.environ.get('MAILCHIMP_SERVER', '')
-MAILCHIMP_AUDIENCE_ID = os.environ.get('MAILCHIMP_AUDIENCE_ID', '')
-# Where tools/build_newsletter.cjs --push leaves each week's issue.html and issue.json.
-NEWSLETTER_ISSUE_DIR = os.environ.get('NEWSLETTER_ISSUE_DIR', '/var/lib/ishtar-app/newsletter')
+NEWSLETTER_CONSENT_VERSION = '2026-12-21-v3'
+NEWSLETTER_CONSENT_TEXT = 'Yes, email me the Ishtar Insights newsletter and occasional updates about new readings and features. Emails are sent through MailPoet.'
+# Empty secret = every newsletter.mailpoet call is a no-op, so dev and tests stay offline.
+MAILPOET_URL = os.environ.get('MAILPOET_URL', 'https://news.ishtarinsights.com')
+MAILPOET_SECRET = os.environ.get('MAILPOET_SECRET', '')
+# During a live test, the only addresses MailPoet may hear about. Empty means everyone.
+MAILPOET_ONLY = {a.strip().lower() for a in os.environ.get('MAILPOET_ONLY', '').split(',') if a.strip()}
 
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'

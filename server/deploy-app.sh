@@ -92,28 +92,13 @@ install -o root -g root -m 755 /tmp/backup-ishtar-app.sh "$APP/backup-ishtar-app
 printf '17 3 * * * root %s/backup-ishtar-app.sh\n' "$APP" > /etc/cron.d/ishtar-app-backup
 chmod 644 /etc/cron.d/ishtar-app-backup
 
-# Mailchimp reconcile every 10 minutes (docs/NEWSLETTER.md). Written whole on
-# every run like the backup entry above, so re-deploying converges. The
-# command is a no-op until Glenn adds MAILCHIMP_API_KEY to /etc/ishtar-app.env.
-printf '*/10 * * * * root cd %s/app && set -a && . /etc/ishtar-app.env && set +a && DJANGO_SETTINGS_MODULE=ishtar.settings DJANGO_DB_PATH=/var/lib/ishtar-app/db.sqlite3 sudo -u ishtar-app -E %s/venv/bin/python manage.py sync_mailchimp >/dev/null 2>>/var/log/ishtar-mailchimp.err\n' "$APP" "$APP" > /etc/cron.d/ishtar-app-mailchimp
-chmod 644 /etc/cron.d/ishtar-app-mailchimp
-
-# The unattended Sunday job on Glenn's box builds the week's issue, pushes it
-# here and then sends it over ssh. This wrapper is what it calls, so that remote
-# command carries no quotes, no && and no environment of its own:
-#   ssh vps ishtar-draft-campaign 2026-09-28 --send
-# Same environment as the reconcile line above. Written whole on every run like
-# the cron entries, so re-deploying converges instead of drifting.
-cat > /usr/local/bin/ishtar-draft-campaign <<EOF
-#!/bin/sh
-set -eu
-cd $APP/app
-set -a
-. /etc/ishtar-app.env
-set +a
-DJANGO_SETTINGS_MODULE=ishtar.settings DJANGO_DB_PATH=/var/lib/ishtar-app/db.sqlite3 sudo -u ishtar-app -E $APP/venv/bin/python manage.py draft_campaign "\$@"
-EOF
-chmod 755 /usr/local/bin/ishtar-draft-campaign
+# MailPoet reconcile every 10 minutes (docs/NEWSLETTER.md). Written whole on
+# every run like the backup entry above, so re-deploying converges. The command
+# is a no-op until MAILPOET_SECRET is in /etc/ishtar-app.env. The rm clears what
+# the Mailchimp version of this script installed.
+rm -f /etc/cron.d/ishtar-app-mailchimp /usr/local/bin/ishtar-draft-campaign
+printf '*/10 * * * * root cd %s/app && set -a && . /etc/ishtar-app.env && set +a && DJANGO_SETTINGS_MODULE=ishtar.settings DJANGO_DB_PATH=/var/lib/ishtar-app/db.sqlite3 sudo -u ishtar-app -E %s/venv/bin/python manage.py sync_mailpoet >/dev/null 2>>/var/log/ishtar-mailpoet.err\n' "$APP" "$APP" > /etc/cron.d/ishtar-app-mailpoet
+chmod 644 /etc/cron.d/ishtar-app-mailpoet
 
 export DJANGO_SETTINGS_MODULE=ishtar.settings DJANGO_DB_PATH=/var/lib/ishtar-app/db.sqlite3
 cd "$APP/app"
