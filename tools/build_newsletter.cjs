@@ -89,6 +89,9 @@ const button = (href, label) => `<a href="${href}" style="display:inline-block;p
 // image, and a gradient is one, so every solid colour gets a same-colour gradient on top of it. A client
 // that does not know gradients (Outlook on Windows) ignores the second declaration and shows the first.
 const lockColours = html => html.replace(/background:(#[0-9a-f]{6});/g, (all, colour) => `${all}background-image:linear-gradient(${colour},${colour});`);
+// Outlook and others turn "28 December" into a blue calendar link. An invisible character inside the month stops that.
+const MONTH_BY_DAY = new RegExp(`(?<=\\d(?:st|nd|rd|th)? )(?:${MONTHS.join('|')})|(?:${MONTHS.join('|')})(?= \\d)`, 'g');
+const plainDates = html => html.replace(MONTH_BY_DAY, month => `${month[0]}&zwnj;${month.slice(1)}`);
 const kicker = text => `<p style="margin:0 0 2px;font:500 11px/1.6 ${MONO};letter-spacing:.08em;text-transform:uppercase;color:#d9c18e;">${text}</p>`;
 
 function signHeading(sign) {
@@ -134,11 +137,11 @@ function previewFooter() {
 }
 
 // Each section is a whole table, because the frame gives it a single cell.
-const section = rows => lockColours(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`);
+const section = rows => plainDates(lockColours(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`));
 const signText = (sign, text) => `${sign.name}\n\n${strip(text).trim()}\n\nRead today's sky: ${SITE}/sky/`;
 
 function frame(fit, subject) {
-  return lockColours(`<table role="presentation" width="100%" align="center" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;">
+  return plainDates(lockColours(`<table role="presentation" width="100%" align="center" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;">
 <tr><td bgcolor="#261336" style="background:#261336;font-size:0;line-height:0;">
   <img src="${ASSETS}/masthead.jpg" width="600" alt="Ishtar Insights" style="display:block;width:100%;max-width:600px;height:auto;border:0;font:700 30px/3 ${SERIF};color:#fffaf4;text-align:center;background:#261336;">
 </td></tr>
@@ -151,7 +154,7 @@ function frame(fit, subject) {
   <img src="${ASSETS}/moon-arc.jpg" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;">
 </td></tr>
 <tr><td bgcolor="#10252e" style="background:#10252e;">${signCode(fit.week)}</td></tr>
-</table>`);
+</table>`));
 }
 
 function buildIssue(fit, {subject, preview}) {

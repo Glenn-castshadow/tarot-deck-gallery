@@ -81,6 +81,20 @@ test('the opening sentence is pulled out as a quote and the paragraph break surv
   assert.equal((section.match(/<p style="margin:0 0 16px/g) || []).length, 2);
 });
 
+test('mail apps cannot turn a date into a blue calendar link', () => {
+  const i = issue(makeWeek(week => {
+    week.overview = `Rest on 2 January. ${week.overview} Then March 3rd is lighter.`;
+    week.signs.aries += ' Plan for 2 January, then March 3rd.';
+  }));
+  for (const html of [i.frame, i.signs.aries.html]) {
+    assert.equal(/\d (?:January|September)|March \d/.test(html), false);
+    const shown = html.replaceAll('&zwnj;', '');
+    assert.ok(shown.includes('2 January') && shown.includes('March 3rd'), 'it reads the same');
+  }
+  assert.ok(i.frame.replaceAll('&zwnj;', '').includes('Week of 21 September'));
+  assert.ok(i.signs.aries.text.includes('2 January'), 'the plain half is left alone');
+});
+
 test('reader text is escaped', () => {
   const html = everything(makeWeek(w => { w.signs.aries = 'Less < more & "quoted". A second sentence follows here.\n\nNext.'; w.subjects[0] = 'Fish & chips <week>'; }));
   assert.ok(html.includes('Less &lt; more &amp; &quot;quoted&quot;.'));
