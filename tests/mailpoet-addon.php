@@ -11,8 +11,10 @@ $filters = [];
 function add_filter($name, $callback, $priority = 10, $args = 1) { $GLOBALS['filters'][$name] = [$callback, $args]; }
 function add_action($name, $callback, $priority = 10, $args = 1) { add_filter($name, $callback, $priority, $args); }
 function apply_filters($name, $value, ...$rest) { return isset($GLOBALS['stand_in'][$name]) ? $GLOBALS['stand_in'][$name]($value, ...$rest) : $value; }
+function is_email($text) { return filter_var($text, FILTER_VALIDATE_EMAIL); }
 function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
 function update_option($name, $value, $autoload = null) { $GLOBALS['options'][$name] = $value; return true; }
+function esc_html($text) { return htmlspecialchars($text, ENT_QUOTES); }
 function esc_url($url) { return htmlspecialchars($url, ENT_QUOTES); }
 
 $count = 0;
@@ -81,5 +83,133 @@ check(ishtar_name_text_half(['html' => '[ishtar:sign_2026_12_28]', 'text' => 'a 
   === ['html' => '[ishtar:sign_2026_12_28]', 'text' => 'a [ishtar:signtext_2026_12_28] b'], 'the plain half asks for plain text');
 check($filters['mailpoet_newsletter_shortcode'] === ['ishtar_shortcode', 6] && $filters['mailpoet_rendering_post_process'][0] === 'ishtar_fill_frame'
   && $filters['mailpoet_sending_newsletter_render_after_pre_process'][0] === 'ishtar_name_text_half', 'all three are hooked up');
+
+// The issue file is checked before anything is touched.
+$dir = sys_get_temp_dir() . '/ishtar-addon-' . getmypid();
+mkdir($dir);
+register_shutdown_function(function () use ($dir) { array_map('unlink', glob("$dir/*")); rmdir($dir); });
+function put(string $dir, array $issue): void {
+  $text = json_encode($issue);
+  file_put_contents("$dir/issue.json", $text);
+  file_put_contents("$dir/issue.json.sha256", hash('sha256', $text) . "\n");
+}
+$week = '2026-12-28'; $address = 'PO Box 1, Sometown';
+put($dir, $issue);
+check(ishtar_validate_issue($dir, $week, $address) === $issue, 'a whole issue passes');
+throws(fn() => ishtar_validate_issue($dir, $week, ''), 'no mailing address', 'mailing address');
+throws(fn() => ishtar_validate_issue($dir, '2026-12-29', $address), 'not a Monday', 'Monday');
+throws(fn() => ishtar_validate_issue($dir, '../../etc', $address), 'not a date', 'Monday');
+throws(fn() => ishtar_validate_issue($dir, '2027-01-04', $address), 'another week', '2026-12-28');
+throws(fn() => ishtar_validate_issue("$dir/nowhere", $week, $address), 'no issue file', 'no issue');
+file_put_contents("$dir/issue.json", ' ', FILE_APPEND);
+throws(fn() => ishtar_validate_issue($dir, $week, $address), 'a changed file', 'checksum');
+unlink("$dir/issue.json.sha256");
+throws(fn() => ishtar_validate_issue($dir, $week, $address), 'no checksum', 'checksum');
+foreach (['subject', 'preview', 'frame'] as $part) {
+  $bad = $issue; $bad[$part] = ' '; put($dir, $bad);
+  throws(fn() => ishtar_validate_issue($dir, $week, $address), "an empty $part", $part);
+}
+foreach (['html', 'text'] as $half) {
+  $bad = $issue; unset($bad['signs']['gemini'][$half]); put($dir, $bad);
+  throws(fn() => ishtar_validate_issue($dir, $week, $address), "gemini has no $half", 'gemini');
+  $bad = $issue; $bad['none'][$half] = ''; put($dir, $bad);
+  throws(fn() => ishtar_validate_issue($dir, $week, $address), "no-sign section has no $half", 'no sign');
+}
+$bad = $issue; $bad['frame'] = '<table></table>'; put($dir, $bad);
+throws(fn() => ishtar_validate_issue($dir, $week, $address), 'a frame with no place for the sign', 'place for the sign');
+
+// The draft's own body: the marker, then MailPoet's footer.
+$body = ishtar_draft_body($week, 'PO Box 1 <x>');
+$all = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+check(substr_count($all, '[ishtar:issue_2026_12_28]') === 1, 'one marker');
+foreach (['[link:subscription_unsubscribe_url]', '[link:newsletter_view_in_browser_url]', '[ishtar:settings]',
+  'https://ishtarinsights.com/newsletter-privacy.html', 'PO Box 1 &lt;x&gt;', 'One language model writes each issue'] as $needed) {
+  check(str_contains($all, $needed), "the footer has $needed");
+}
+$blocks = $body['content']['blocks'][0]['blocks'][0]['blocks'];
+check([$blocks[0]['type'], $blocks[0]['text'], $blocks[1]['type']] === ['text', '[ishtar:issue_2026_12_28]', 'footer'], 'marker alone in its block, footer after it');
+check(isset($blocks[1]['styles']['text']['fontSize'], $blocks[1]['styles']['block']['backgroundColor']), 'the footer has the styles MailPoet insists on');
+
+// Which newsletter a draft may overwrite.
+class FakeNewsletter {
+  function __construct(private string $status, private bool $trashed = false) {}
+  function getId() { return 7; }
+  function getStatus() { return $this->status; }
+  function getDeletedAt() { return $this->trashed ? new DateTime() : null; }
+}
+check(ishtar_draft_to_replace(null, false) === null, 'nothing yet: a new draft');
+check(ishtar_draft_to_replace(new FakeNewsletter('draft'), true) === 7, '--replace overwrites a draft');
+check(ishtar_draft_to_replace(new FakeNewsletter('draft', true), false) === null, 'a draft in the trash is left there');
+throws(fn() => ishtar_draft_to_replace(new FakeNewsletter('draft'), false), 'a draft needs --replace', '--replace');
+foreach (['sent', 'sending', 'scheduled'] as $status) {
+  throws(fn() => ishtar_draft_to_replace(new FakeNewsletter($status), true), "$status is never touched", $status);
+  throws(fn() => ishtar_draft_to_replace(new FakeNewsletter($status, true), true), "$status in the trash still counts as $status", $status);
+}
+
+// The subscriber interface, over MailPoet's public API.
+class FakeApiException extends Exception { const SUBSCRIBER_NOT_EXISTS = 4; const SUBSCRIBER_ALREADY_UNSUBSCRIBED = 24; }
+class_alias('FakeApiException', 'MailPoet\API\MP\v1\APIException');
+class FakeApi {
+  public array $calls = [];
+  function __construct(public ?array $who, public ?Exception $fail = null) {}
+  function getSubscriberFields() { return [['id' => 'email', 'name' => 'Email'], ['id' => 'cf_3', 'name' => 'sign'], ['id' => 'cf_4', 'name' => 'settings']]; }
+  function getSubscriber($email) { if (!$this->who) throw new FakeApiException('none', 4); return $this->who; }
+  function addSubscriber($data, $lists) { $this->calls[] = ['add', $data, $lists]; return $this->who = ['status' => 'unconfirmed']; }
+  function updateSubscriber($email, $data) { $this->calls[] = ['update', $data]; return $this->who; }
+  function subscribeToList($email, $list) { $this->calls[] = ['subscribe', $list]; return $this->who = ['status' => 'unconfirmed']; }
+  function unsubscribe($email) { $this->calls[] = ['unsubscribe']; if ($this->fail) throw $this->fail; return $this->who = ['status' => 'unsubscribed']; }
+}
+$person = fn(string $status, ?string $list, $deleted = null) => ['status' => $status, 'deleted_at' => $deleted, 'subscriptions' => $list ? [['segment_id' => '9', 'status' => $list]] : []];
+$data = fn(bool $again) => ['email' => 'a@example.test', 'sign' => 'leo', 'settings' => $s, 'resubscribe' => $again];
+$fields = ['cf_3' => 'leo', 'cf_4' => $s];
+$put = function (?array $who, bool $again) use ($data) { $api = new FakeApi($who); return [ishtar_put_subscriber($api, 9, $data($again)), $api->calls]; };
+$update = ['update', $fields];
+check($put(null, false) === ['unconfirmed', [['add', ['email' => 'a@example.test'] + $fields, [9]]]], 'a new address joins the list with its sign and link');
+foreach (['subscribed', 'inactive'] as $status) check($put($person($status, 'subscribed'), true) === [$status, [$update]], "$status on the list: only the sign changes");
+check($put($person('unconfirmed', 'subscribed'), false) === ['unconfirmed', [$update]], 'waiting: a sign change sends nothing');
+check($put($person('unconfirmed', 'subscribed'), true) === ['unconfirmed', [$update, ['subscribe', 9]]], 'waiting: asking again sends the confirmation again');
+check($put($person('unsubscribed', 'unsubscribed'), false) === ['unsubscribed', [$update]], 'someone who left is not added back');
+check($put($person('unsubscribed', 'unsubscribed'), true) === ['unconfirmed', [$update, ['subscribe', 9]]], 'a fresh signup is, and must confirm');
+check($put($person('subscribed', 'unsubscribed'), false) === ['unsubscribed', [$update]], 'leaving only the list counts as leaving');
+check($put($person('subscribed', 'unsubscribed'), true) === ['unconfirmed', [$update, ['unsubscribe'], ['subscribe', 9]]], 'and joining again still needs a confirmation');
+check($put($person('subscribed', 'subscribed', '2026-01-01 00:00:00'), false) === ['unsubscribed', [$update]], 'someone in MailPoet\'s trash counts as gone');
+check($put($person('unconfirmed', null), false) === ['unconfirmed', [$update, ['subscribe', 9]]], 'known to MailPoet but never on the list: added');
+check($put($person('subscribed', null), false) === ['unconfirmed', [$update, ['unsubscribe'], ['subscribe', 9]]], 'and asked to confirm even then');
+check($put($person('bounced', 'subscribed'), false) === ['bounced', [$update]], 'a bounced address is not written to again by itself');
+$noFields = new class(null) extends FakeApi { function getSubscriberFields() { return []; } };
+throws(fn() => ishtar_put_subscriber($noFields, 9, $data(false)), 'without the custom fields nothing is added', 'setup');
+foreach ([null, new FakeApiException('', 4), new FakeApiException('', 24)] as $fail) {
+  $api = new FakeApi($person('subscribed', 'subscribed'), $fail); ishtar_drop_subscriber($api, 'a@example.test');
+  check($api->calls === [['unsubscribe']], 'unsubscribing somebody unknown or already gone is fine');
+}
+try { ishtar_drop_subscriber(new FakeApi(null, new FakeApiException('db', 13)), 'a@example.test'); check(false, 'a real failure is reported'); } catch (FakeApiException $error) { check($error->getCode() === 13, 'a real failure is reported'); }
+
+// One row of the list, as the main site reads it.
+$row = fn(array $change = []) => (object) ($change + ['email' => 'a@example.test', 'sign' => 'leo', 'status' => 'subscribed', 'list_status' => 'subscribed',
+  'confirmations' => '1', 'left_event' => null, 'list_changed' => '1700000000', 'trashed' => null]);
+check(ishtar_member($row()) === ['email' => 'a@example.test', 'sign' => 'leo', 'status' => 'subscribed', 'left_at' => null, 'confirmations' => 1], 'a reader');
+check(ishtar_member($row(['sign' => null, 'status' => 'inactive']))['sign'] === '', 'no sign');
+check(ishtar_member($row(['left_event' => '1600000000']))['left_at'] === null, 'an old departure means nothing once they are back');
+$left = ishtar_member($row(['list_status' => 'unsubscribed', 'left_event' => '1600000000']));
+check([$left['status'], $left['left_at']] === ['unsubscribed', '2023-11-14T22:13:20+00:00'], 'left the list: the later time counts');
+$left = ishtar_member($row(['status' => 'unsubscribed', 'left_event' => '1700000001']));
+check([$left['status'], $left['left_at']] === ['unsubscribed', '2023-11-14T22:13:21+00:00'], 'left everything');
+$left = ishtar_member($row(['trashed' => '1700000005']));
+check([$left['status'], $left['left_at']] === ['unsubscribed', '2023-11-14T22:13:25+00:00'], 'trashed');
+check(ishtar_member($row(['status' => 'bounced']))['status'] === 'bounced', 'bounced');
+
+// The door.
+check(ishtar_allowed('key', 'key') && !ishtar_allowed('kex', 'key') && !ishtar_allowed('', 'key') && !ishtar_allowed(null, 'key'), 'only the secret opens it');
+check(!ishtar_allowed('', '') && !ishtar_allowed(null, ''), 'with no secret set it stays shut');
+$token = str_repeat('aB3_-', 8) . 'xyz';
+$ok = ['email' => 'a@example.test', 'sign' => '', 'settings' => ISHTAR_SETTINGS_PAGE . "#$token", 'resubscribe' => false];
+check(ishtar_clean_subscriber($ok) === $ok, 'a well-formed request');
+foreach ([['email' => 'nonsense'], ['sign' => 'ophiuchus'], ['settings' => "https://evil.test/#$token"], ['settings' => ISHTAR_SETTINGS_PAGE . '#"><script>'], ['resubscribe' => 'yes'], ['email' => ['a']]] as $wrong) {
+  check(ishtar_clean_subscriber($wrong + $ok) === null, 'refused: ' . json_encode($wrong));
+}
+check(ishtar_clean_subscriber(['email' => 'a@example.test']) === null, 'refused: fields missing');
+
+// MailPoet's own "manage subscription" page offers nothing: saving it without the list field unsubscribes people.
+check(ishtar_empty_manage_page([['id' => 'status'], ['id' => 'submit']]) === [], 'no form, no Save button');
 
 echo "$count checks passed\n";
