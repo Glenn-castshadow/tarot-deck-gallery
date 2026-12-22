@@ -212,4 +212,10 @@ check(ishtar_clean_subscriber(['email' => 'a@example.test']) === null, 'refused:
 // MailPoet's own "manage subscription" page offers nothing: saving it without the list field unsubscribes people.
 check(ishtar_empty_manage_page([['id' => 'status'], ['id' => 'submit']]) === [], 'no form, no Save button');
 
+// The news site's own home page, which must never swallow MailPoet's links: they are home page addresses too.
+check(ishtar_shows_home(true, []) && ishtar_shows_home(true, ['utm_source' => 'x']), 'the home page is ours');
+check(!ishtar_shows_home(false, []), 'other addresses are not');
+foreach (['mailpoet_router', 'mailpoet_page', 'mailpoet_form_iframe', 'preview'] as $key) check(!ishtar_shows_home(true, [$key => '']), "a link with $key goes to WordPress");
+check(is_file(dirname(__DIR__) . '/server/mailpoet/home.html'), 'there is a home page to show');
+
 echo "$count checks passed\n";

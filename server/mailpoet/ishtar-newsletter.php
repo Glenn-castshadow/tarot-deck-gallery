@@ -24,6 +24,8 @@ add_filter('mailpoet_sending_newsletter_render_after_pre_process', 'ishtar_name_
 add_filter('mailpoet_newsletter_shortcode', 'ishtar_shortcode', 10, 6);
 add_filter('mailpoet_manage_subscription_page_form_fields', 'ishtar_empty_manage_page');
 add_action('rest_api_init', 'ishtar_routes');
+add_action('template_redirect', 'ishtar_home');
+add_action('wp_head', 'ishtar_palette', 100);
 if (defined('WP_CLI') && WP_CLI) WP_CLI::add_command('ishtar', 'Ishtar_Command');
 
 function ishtar_issue(string $week): array {
@@ -292,6 +294,32 @@ function ishtar_routes(): void {
     $members = ishtar_members(ishtar_list_id($api));
     return ['total' => count($members), 'members' => $members];
   });
+}
+
+/* ---- The site itself ---- */
+
+/** MailPoet's confirm, unsubscribe and view links are home page addresses with extra parameters, so those are left alone. */
+function ishtar_shows_home(bool $front, array $query): bool {
+  return $front && !preg_grep('/^(mailpoet|preview)/', array_keys($query));
+}
+
+function ishtar_home(): void {
+  if (!ishtar_shows_home(is_front_page() || is_home(), $_GET)) return;
+  header('Content-Type: text/html; charset=utf-8');
+  readfile(__DIR__ . '/ishtar-home.html');
+  exit;
+}
+
+/** MailPoet's own pages in the newsletter's colours, without the theme's menus. */
+function ishtar_palette(): void {
+  echo '<style>
+html, body { background: #160c20 !important; color: #e9dfee !important; }
+body { font: 17px/1.7 Arial, Helvetica, sans-serif !important; }
+h1, h2, h3 { color: #fffaf4 !important; font-family: Georgia, serif !important; }
+a { color: #e6b17e !important; }
+header.wp-block-template-part, footer.wp-block-template-part, .site-header, .site-footer { display: none !important; }
+main { max-width: 640px; margin: 0 auto !important; padding: 48px 24px; }
+</style>';
 }
 
 /* ---- Server commands ---- */
