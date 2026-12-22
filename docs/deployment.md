@@ -5,8 +5,8 @@
 Deployed `36411ce` at Glenn's request ("add the names that were in the mailchimp list to mailpoet"; "turn back on the
 newsletter signup"; "Confirmed, do both").
 
-- `/etc/ishtar-app.env` has `MAILPOET_URL`, `MAILPOET_ONLY="everyone"` and `MAILPOET_SECRET`. The file from before is
-  `/etc/ishtar-app.env.before-mailpoet`. To turn the link off, empty `MAILPOET_SECRET` and restart `ishtar-app`.
+- `/etc/ishtar-app.env` has `MAILPOET_URL`, `MAILPOET_ONLY="everyone"` and `MAILPOET_SECRET`. The
+  three unused `MAILCHIMP_*` lines were removed later the same day. To turn the link off, empty `MAILPOET_SECRET` and restart `ishtar-app`.
 - The Mailchimp audience held the same 5 people as the site's own table. Two were added first and confirmed; the other
   three never confirmed Mailchimp's email and were each sent one MailPoet confirmation email.
 - Signup form back on `/charts/`, `/eastern/` and `/numerology/`; newsletter card back on the account page.
@@ -30,7 +30,7 @@ Deployed `051acd9` at Glenn's request ("Install it"; "Merge and publish"). Three
    `server/mailpoet/install.sh`. How it works and how to run it: `docs/NEWSLETTER.md`.
 2. **Account service**: `/api/newsletter/sign` added, an unknown unsubscribe link now answers 400, `sync_mailpoet`
    replaces `sync_mailchimp`. No migration. `MAILPOET_SECRET` is **not set**, so nothing is passed to MailPoet. The three
-   `MAILCHIMP_*` lines are still in `/etc/ishtar-app.env`; no code reads them.
+   `MAILCHIMP_*` lines stayed in `/etc/ishtar-app.env` until the release above; no code reads them.
 3. **Static files**: `unsubscribe.html` is now "Your newsletter" (change sign or leave); consent version
    `2026-12-21-v3`; privacy wording. Signup stays closed.
 
