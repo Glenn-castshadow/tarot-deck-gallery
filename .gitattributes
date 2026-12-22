@@ -1,0 +1,2 @@
+# These run on the server: a Windows checkout or git archive must not give them CRLF.
+server/mailpoet/* text eol=lf

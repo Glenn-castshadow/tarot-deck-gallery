@@ -62,8 +62,8 @@ Three lines in `/etc/ishtar-app.env` (then `systemctl restart ishtar-app`):
 ## The news site
 
 - Built by `server/mailpoet/install.sh`, run as root on the VPS; safe to run again. Copy the files with
-  `git archive <commit> server/mailpoet | ssh vps 'tar -x -C <new folder>'`: a Windows checkout has the wrong line
-  endings for the server.
+  `git archive <commit> server/mailpoet | ssh vps 'tar -x -C <new folder>'`. `.gitattributes` keeps their line
+  endings right for the server.
 - User, database and PHP pool of its own: `ishtar-news`, `ishtar_news`. Files `/var/www/news.ishtarinsights.com`,
   issues `/var/lib/ishtar-news/issues`, errors `/var/log/ishtar-news.err`, nightly dump at 03:35 to
   `/var/backups/ishtar-news` (14 kept). These hold addresses: never copy them into Git, Honcho or a log.
