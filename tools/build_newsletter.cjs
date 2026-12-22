@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-/* Builds the week's newsletter from the proofread issue file: the campaign HTML with Mailchimp's
-   merge tags in place, a small manifest, and a local preview of what each reader gets.
-     node tools/build_newsletter.cjs [--week YYYY-MM-DD] [--subject 1|2|3] [--allow-missing] [--push]
+/* Builds the week's newsletter from the proofread issue file: one JSON file of finished pieces, its
+   checksum, and a local preview of what each reader gets.
+     node tools/build_newsletter.cjs [--week YYYY-MM-DD] [--subject 1|2|3] [--push]
         [--in output/weekly-prose] [--out output/newsletter]
-   One campaign goes to everyone; Mailchimp shows each reader the section for their SIGN. Nothing
-   here talks to Mailchimp: --push copies the two files to the VPS, where `manage.py draft_campaign`
-   makes the draft. Design: docs/superpowers/specs/2026-09-18-newsletter-issue-and-campaign-design.md.
+   The pieces are the frame everyone gets, a section per sign, and one for readers with no sign. The
+   MailPoet add-on (server/mailpoet/ishtar-newsletter.php) puts the reader's own section in the frame as
+   each email is sent. Nothing here talks to MailPoet: --push copies the files to the VPS, where
+   `ishtar-newsletter-draft` makes the draft. Design: docs/superpowers/specs/2026-12-21-newsletter-mailpoet-design.md.
    Exit codes: 0 built; 1 no issue file or not a Monday; 4 the overview is not fit to send;
-   5 a sign is not fit to send and --allow-missing was not given; 6 the HTML is over 90 KB. */
+   5 a sign is not fit to send; 6 one reader's email is over 90 KB. */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,8 +40,12 @@ const SIGNS = [
 ].map(([key, name, element, modality, ruler, alt]) => ({key, name, element, modality, ruler, alt}));
 
 const sha = text => crypto.createHash('sha256').update(text).digest('hex');
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\|/g, '&#124;');
+// MailPoet reads [word:word] as a code, so model text never keeps a square bracket.
+const strip = s => String(s).replace(/[[\]]/g, '');
+const esc = s => strip(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const paragraphs = (text, style) => text.split(/\n\s*\n/).filter(p => p.trim()).map(p => `<p style="${style}">${esc(p.trim())}</p>`).join('');
+const signCode = week => `[ishtar:sign_${week.replace(/-/g, '_')}]`;
+const SETTINGS = '[ishtar:settings]';
 const weekLabel = monday => { const [, m, d] = monday.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
 
 // Piece 2's contract: a block is fit to send only when its verdict is pass and the recorded sha
@@ -107,50 +112,33 @@ function signSection(sign, text) {
 </td></tr>`;
 }
 
-// A reader who chose a sign whose reading is not fit to send this week. Never the no-sign
-// invitation: that would tell someone who told us their sign that they had not.
-function missingSignSection(sign) {
-  return `<tr><td bgcolor="#10252e" style="${panelOpen}padding:30px 34px;">
-  ${signHeading(sign)}
-  <p style="margin:22px 0 18px;font:16px/1.7 ${SANS};color:#f4e8d1;">There is no ${sign.name} reading this week: the one we wrote did not pass our own checks, and we would sooner send none than a poor one. The week&#39;s sky above holds for every sign, and today&#39;s reading for ${sign.name} is on the site.</p>
-  ${button(`${SITE}/sky/`, 'Read today&#39;s sky')}
-</td></tr>`;
-}
-
 function noSignSection() {
   return `<tr><td bgcolor="#10252e" style="${panelOpen}padding:34px;text-align:center;">
   ${kicker('Make it yours')}
   <h2 style="margin:0 0 12px;font:700 28px/1.15 ${SERIF};color:#f4e8d1;">Tell us your sign</h2>
   <p style="margin:0 0 20px;font:16px/1.7 ${SANS};color:#f4e8d1;">Each week there is a reading written for every sign. Choose yours once and it arrives here, under the week&#39;s sky.</p>
-  ${button(`${SITE}/account/`, 'Choose your sign')}
+  ${button(SETTINGS, 'Choose your sign')}
 </td></tr>`;
 }
 
-function footer() {
-  const link = (href, label) => `<a href="${href}" style="color:#e6b17e;">${label}</a>`;
+// MailPoet's own footer block carries this in the real email (ishtar_draft_body in the add-on); it is
+// here only so the preview shows a whole email. Keep the two in step.
+function previewFooter() {
+  const link = label => `<a href="#" style="color:#e6b17e;">${label}</a>`;
   return `<tr><td bgcolor="#160c20" style="padding:28px 32px 34px;background:#160c20;font:12px/1.7 ${SANS};color:#a99bb3;text-align:center;">
-  <p style="margin:0 0 10px;font:10px/1.6 ${MONO};letter-spacing:.12em;text-transform:uppercase;color:#e6b17e;">&#10022; Ishtar Insights &#10022;</p>
   <p style="margin:0 0 10px;">You are receiving this because you asked for the Ishtar Insights newsletter.<br>
-  One language model writes each issue from the week&#39;s computed sky, and a second one proofreads it. The constellations are drawn from real star positions. Nobody&#39;s chart is stored with your address.</p>
-  <p style="margin:0 0 10px;">${link('*|UNSUB|*', 'Unsubscribe')} &nbsp;&middot;&nbsp; ${link('*|SITEUNSUB|*', 'Unsubscribe on the site')} &nbsp;&middot;&nbsp; ${link('*|ARCHIVE|*', 'View in your browser')} &nbsp;&middot;&nbsp; ${link(`${SITE}/newsletter-privacy.html`, 'Privacy')}</p>
-  <p style="margin:0 0 14px;">*|HTML:LIST_ADDRESS_HTML|*</p>
-  <p style="margin:0;">*|REWARDS|*</p>
+  One language model writes each issue from the week&#39;s computed sky, and a second one proofreads it.</p>
+  <p style="margin:0 0 10px;">${['Unsubscribe', 'View in your browser', 'Change your sign', 'Privacy'].map(link).join(' &nbsp;&middot;&nbsp; ')}</p>
+  <p style="margin:0;">Your mailing address, then the MailPoet logo</p>
 </td></tr>`;
 }
 
-// `only`: render one reader's email with no conditional tags (the preview). Otherwise the campaign:
-// every sign's section inside Mailchimp's IF / ELSEIF chain, the no-sign invitation in ELSE.
-function renderEmail(fit, {subject, only, fonts = false} = {}) {
-  const section = sign => fit.signs[sign.key] ? signSection(sign, fit.signs[sign.key]) : missingSignSection(sign);
-  const middle = only === 'none' ? noSignSection()
-    : only ? section(SIGNS.find(s => s.key === only))
-    : SIGNS.map((sign, i) => `*|${i ? 'ELSEIF' : 'IF'}:SIGN=${sign.key}|*\n${section(sign)}`).join('\n') + `\n*|ELSE:|*\n${noSignSection()}\n*|END:IF|*`;
-  return lockColours(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(subject)}</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light">
-${fonts ? '<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">' : ''}
-</head><body style="margin:0;padding:0;background:#160c20;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#160c20" style="background:#160c20;"><tr><td align="center" bgcolor="#160c20" style="background:#160c20;padding:24px 10px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
+// Each section is a whole table, because the frame gives it a single cell.
+const section = rows => lockColours(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`);
+const signText = (sign, text) => `${sign.name}\n\n${strip(text).trim()}\n\nRead today's sky: ${SITE}/sky/`;
+
+function frame(fit, subject) {
+  return lockColours(`<table role="presentation" width="100%" align="center" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;">
 <tr><td bgcolor="#261336" style="background:#261336;font-size:0;line-height:0;">
   <img src="${ASSETS}/masthead.jpg" width="600" alt="Ishtar Insights" style="display:block;width:100%;max-width:600px;height:auto;border:0;font:700 30px/3 ${SERIF};color:#fffaf4;text-align:center;background:#261336;">
 </td></tr>
@@ -162,26 +150,41 @@ ${fonts ? '<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400
 <tr><td bgcolor="#261336" style="background:#261336;font-size:0;line-height:0;">
   <img src="${ASSETS}/moon-arc.jpg" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;">
 </td></tr>
-${middle}
-${footer()}
-</table></td></tr></table></body></html>`);
+<tr><td bgcolor="#10252e" style="background:#10252e;">${signCode(fit.week)}</td></tr>
+</table>`);
 }
 
-// What the campaign is called, and what goes in the inbox.
+function buildIssue(fit, {subject, preview}) {
+  return {
+    week: fit.week, subject, preview, frame: frame(fit, subject),
+    signs: Object.fromEntries(SIGNS.map(sign => [sign.key, {html: section(signSection(sign, fit.signs[sign.key])), text: signText(sign, fit.signs[sign.key])}])),
+    none: {html: section(noSignSection()), text: `Tell us your sign\n\nEach week there is a reading written for every sign. Choose yours once and it arrives here, under the week's sky.\n\nChoose your sign: ${SETTINGS}`}
+  };
+}
+
+// One reader's whole email as a page, for the preview only. MailPoet builds the real one.
+function renderEmail(fit, {subject, only, fonts = false} = {}) {
+  const issue = buildIssue(fit, {subject, preview: ''});
+  const body = issue.frame.replace(signCode(fit.week), () => (only === 'none' ? issue.none : issue.signs[only]).html).replaceAll(SETTINGS, '#');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(subject)}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light">
+${fonts ? '<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">' : ''}
+</head>${lockColours('<body style="margin:0;padding:0;background:#160c20;">')}<div style="padding:24px 10px;">${body}
+${lockColours(`<table role="presentation" width="100%" align="center" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;">${previewFooter()}</table>`)}</div></body></html>`;
+}
+
+// What the issue is called, and what goes in the inbox.
 function headline(fit, pick = 1) {
-  const plain = s => s.replace(/\|/g, '');
-  if (fit.subjects.length) return {subject: plain(fit.subjects[pick - 1]), preview: plain(fit.preview)};
+  if (fit.subjects.length) return {subject: strip(fit.subjects[pick - 1]), preview: strip(fit.preview)};
   const first = fit.overview.split(/(?<=[.!?])\s/)[0];
-  return {subject: `Your week ahead: ${weekLabel(fit.week)}`, preview: plain(first.length > 110 ? `${first.slice(0, 107).trimEnd()}...` : first)};
+  return {subject: `Your week ahead: ${weekLabel(fit.week)}`, preview: strip(first.length > 110 ? `${first.slice(0, 107).trimEnd()}...` : first)};
 }
 
 // The preview: every reader's version side by side with a phone, from the same renderEmail.
 // Images come from the repo's assets folder, so it works before the assets are released.
 function previewPage(fit, subject, preview, localAssets) {
   const views = [...SIGNS.map(s => [s.key, s.name]), ['none', 'No sign chosen']];
-  const local = html => html.split(ASSETS).join(localAssets)
-    .replace('*|HTML:LIST_ADDRESS_HTML|*', 'Postal address from the Mailchimp account').replace('*|REWARDS|*', '[Mailchimp referral badge]')
-    .replace(/href="\*\|[A-Z:_]+\|\*"/g, 'href="#"');
+  const local = html => html.split(ASSETS).join(localAssets);
   const docs = fonts => views.map(([key]) => local(renderEmail(fit, {subject, only: key, fonts})));
   return `<!doctype html><html><head><meta charset="utf-8"><title>Newsletter preview, week of ${weekLabel(fit.week)}</title>
 <style>body{margin:0;padding:0 20px 60px;background:#e9e6e1;color:#20152b;font:15px/1.55 -apple-system,'Segoe UI',Helvetica,Arial,sans-serif}
@@ -193,7 +196,6 @@ function previewPage(fit, subject, preview, localAssets) {
 <div class="bar">${views.map(([, name], i) => `<button data-view="${i}" aria-pressed="${i === 0}">${name}</button>`).join('')}<i></i>
 <button data-fonts="0" aria-pressed="true">Fallback fonts (Gmail, desktop Outlook)</button><button data-fonts="1" aria-pressed="false">Web fonts (Apple Mail, Outlook.com)</button></div>
 <div class="inbox"><b>Ishtar Insights</b>${esc(subject)} <span>&ndash; ${esc(preview)}</span></div>
-${fit.missing.length ? `<p><b>Not fit to send this week:</b> ${fit.missing.join(', ')}. Those readers get the missing-reading panel.</p>` : ''}
 <div class="frames"><iframe id="desk" width="640" height="2000" title="desktop"></iframe><iframe id="phone" width="375" height="2000" title="phone"></iframe></div>
 <script>const DOCS=${JSON.stringify([docs(false), docs(true)]).replace(/</g, '\\u003c')};let view=0,fonts=0;
 const frames=[document.getElementById('desk'),document.getElementById('phone')];
@@ -205,11 +207,10 @@ document.querySelectorAll('[data-'+kind+']').forEach(x=>x.setAttribute('aria-pre
 }
 
 function parseArgs(argv, today = new Date().toISOString().slice(0, 10)) {
-  const o = {week: null, subject: 1, allowMissing: false, push: false, in: 'output/weekly-prose', out: 'output/newsletter'};
+  const o = {week: null, subject: 1, push: false, in: 'output/weekly-prose', out: 'output/newsletter'};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--allow-missing') o.allowMissing = true;
-    else if (a === '--push') o.push = true;
+    if (a === '--push') o.push = true;
     else if (a === '--subject') o.subject = Number(argv[++i]);
     else if (['--week', '--in', '--out'].includes(a)) o[a.slice(2)] = argv[++i];
     else throw new Error(`unknown argument ${a}`);
@@ -221,10 +222,10 @@ function parseArgs(argv, today = new Date().toISOString().slice(0, 10)) {
 
 function push(week, dir) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) throw new Error(`refusing to push a malformed week: ${week}`);
-  const remote = `/var/lib/ishtar-app/newsletter/${week}`;
-  execFileSync('ssh', ['vps', `install -d -m 755 /var/lib/ishtar-app/newsletter ${remote}`], {stdio: 'inherit'});
-  // The HTML goes first. If the push dies between the two, the server holds a manifest whose sha256 does not match (or none), and draft_campaign refuses it. The other order would not be safe.
-  for (const name of ['issue.html', 'issue.json']) {
+  const remote = `/var/lib/ishtar-news/issues/${week}`;
+  execFileSync('ssh', ['vps', `install -d -m 755 ${remote}`], {stdio: 'inherit'});
+  // The checksum goes last: if the push dies between the two, it matches nothing and the draft command refuses the issue.
+  for (const name of ['issue.json', 'issue.json.sha256']) {
     execFileSync('ssh', ['vps', `cat > ${remote}/${name}.tmp && chmod 644 ${remote}/${name}.tmp && mv -f ${remote}/${name}.tmp ${remote}/${name}`],
       {input: fs.readFileSync(path.join(dir, name)), stdio: ['pipe', 'inherit', 'inherit']});
   }
@@ -245,27 +246,26 @@ function main(argv) {
   if (parsed.week !== o.week) { console.error(`${o.week}: ${file} says it is for week ${parsed.week}.`); return 1; }
   const fit = fitBlocks(parsed, o.week);
   if (!fit.overview) { console.error(`${o.week}: the overview is not fit to send (missing, failed, or changed since it was proofread). No issue.`); return 4; }
-  if (fit.missing.length && !o.allowMissing) { console.error(`${o.week}: not fit to send: ${fit.missing.join(', ')}. Repair the week, or pass --allow-missing.`); return 5; }
+  if (fit.missing.length) { console.error(`${o.week}: not fit to send: ${fit.missing.join(', ')}. Repair the week.`); return 5; }
   for (const key of fit.suggested) console.warn(`${o.week}: a correction for ${key} is waiting for your decision (node tools/review_weekly_prose.cjs --week ${o.week}).`);
 
   const {subject, preview} = headline(fit, o.subject);
-  const html = renderEmail(fit, {subject});
-  const bytes = Buffer.byteLength(html);
+  const issue = buildIssue(fit, {subject, preview});
+  const bytes = Buffer.byteLength(issue.frame) + Math.max(...Object.values(issue.signs).map(s => Buffer.byteLength(s.html)));
   if (bytes > MAX_BYTES) { console.error(`${o.week}: the email is ${bytes} bytes, over the ${MAX_BYTES} limit that keeps Gmail from clipping it.`); return 6; }
 
   const dir = path.join(o.out, o.week);
   fs.mkdirSync(dir, {recursive: true});
-  fs.writeFileSync(path.join(dir, 'issue.html'), html);
-  fs.writeFileSync(path.join(dir, 'issue.json'), JSON.stringify({week: o.week, title: `Ishtar Insights ${o.week}`, subject, preview,
-    from_name: 'Ishtar Insights', reply_to: 'newsletter@ishtarinsights.com', bytes,
-    signs_included: Object.keys(fit.signs), signs_missing: fit.missing, html_sha256: sha(html)}, null, 1) + '\n');
+  const text = JSON.stringify(issue, null, 1) + '\n';
+  fs.writeFileSync(path.join(dir, 'issue.json'), text);
+  fs.writeFileSync(path.join(dir, 'issue.json.sha256'), sha(text) + '\n');
   const localAssets = path.relative(dir, path.join('assets', 'newsletter')).split(path.sep).join('/');
   fs.writeFileSync(path.join(dir, 'preview.html'), previewPage(fit, subject, preview, localAssets));
-  console.log(`${o.week}: ${(bytes / 1024).toFixed(1)} KB, ${Object.keys(fit.signs).length}/12 signs, subject "${subject}"`);
+  console.log(`${o.week}: ${(bytes / 1024).toFixed(1)} KB at most for one reader, 12/12 signs, subject "${subject}"`);
   console.log(`preview: ${path.join(dir, 'preview.html')}`);
   if (o.push) push(o.week, dir);
   return 0;
 }
 
-module.exports = {SIGNS, ASSETS, MAX_BYTES, sha, fitBlocks, pullQuote, signSection, missingSignSection, noSignSection, footer, renderEmail, headline, previewPage, parseArgs, main};
+module.exports = {SIGNS, ASSETS, MAX_BYTES, sha, fitBlocks, pullQuote, signSection, noSignSection, buildIssue, renderEmail, headline, previewPage, parseArgs, main};
 if (require.main === module) { try { process.exit(main(process.argv.slice(2))); } catch (error) { console.error(error.message); process.exit(1); } }
