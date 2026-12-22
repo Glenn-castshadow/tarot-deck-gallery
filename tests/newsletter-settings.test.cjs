@@ -88,7 +88,7 @@ test('leaving by an old link never claims success, and offers the address instea
 
 test('the privacy pages match what happens', () => {
   assert.doesNotMatch(read('privacy.html'), /own computer/);
-  assert.match(read('privacy.html'), /daily horoscope and the newsletter are written by Claude/);
+  assert.match(read('privacy.html'), /written by Claude, an AI model made by Anthropic, and so is the newsletter/);
   assert.match(read('newsletter-privacy.html'), /IP address you confirmed from/);
   assert.match(read('server/mailpoet/ishtar-newsletter.php'), /'collect_subscriber_timezones\.enabled' => ''/);
   assert.equal(read('server/mailpoet/install.sh').match(/^server \{\n(?:.*\n)*?\}/gm).filter(block => !/^  access_log off;/m.test(block)).length, 0, 'the news site logs no visits: its links carry addresses');
