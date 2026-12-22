@@ -1,7 +1,8 @@
 #!/bin/bash
 # ishtar-news-update-mailpoet <version>: update MailPoet, run the add-on's self-check, and put the old
 # version and database back if it fails. MailPoet never updates itself, because the add-on uses two of
-# its internal parts. Sending is held while this runs.
+# its internal parts. Sending is held and the site says "maintenance" while this runs, so nobody can
+# unsubscribe into a database that is about to be put back.
 set -euo pipefail
 umask 077
 [[ "${1:-}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo 'usage: ishtar-news-update-mailpoet <version>'; exit 2; }
@@ -13,6 +14,10 @@ cd "$WEB"
 
 exec 9>>"$STATE/mailpoet.lock"
 flock -w 120 9 || { echo 'MailPoet is still sending. Try again later.'; exit 1; }
+
+trap 'rm -f "$WEB/.maintenance"' EXIT
+echo '<?php $upgrading = time();' > "$WEB/.maintenance"
+chmod 644 "$WEB/.maintenance"
 
 OLD=$(wpc plugin get mailpoet --field=version)
 KEEP=$(mktemp -d /var/backups/ishtar-news/update-XXXXXX)

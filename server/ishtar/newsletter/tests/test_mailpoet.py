@@ -9,7 +9,7 @@ from newsletter import mailpoet
 from newsletter.mailpoet import Member
 from newsletter.models import Subscriber
 
-CONFIG = dict(MAILPOET_URL='https://news.example.test', MAILPOET_SECRET='s3cret', MAILPOET_ONLY=set())
+CONFIG = dict(MAILPOET_URL='https://news.example.test', MAILPOET_SECRET='s3cret', MAILPOET_ONLY={'everyone'})
 
 
 def subscriber(email='reader@example.com', sign='leo'):
@@ -64,6 +64,14 @@ class ConfiguredTests(TestCase):
             mailpoet.push(subscriber('glenn@example.com'))
             mailpoet.remove('glenn@example.com')
         self.assertEqual(request.call_count, 2)
+
+    @override_settings(MAILPOET_ONLY=set())
+    def test_an_empty_only_means_nobody(self):
+        # A slip in the settings file must not reach the whole list.
+        with mock.patch('newsletter.mailpoet._request') as request:
+            mailpoet.push(subscriber(), resubscribe=True)
+            mailpoet.remove('reader@example.com')
+        request.assert_not_called()
 
     def test_members_are_read_with_their_leaving_time(self):
         gone = member(email='b@example.com', sign='', status='unsubscribed', left_at='2026-12-01T10:00:00+00:00', confirmations=0)

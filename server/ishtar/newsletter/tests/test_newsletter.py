@@ -200,7 +200,7 @@ class MailPoetHookTests(TestCase):
 
     def test_an_unknown_token_makes_no_mailpoet_call(self):
         with mock.patch('newsletter.mailpoet.remove') as remove:
-            self.assertEqual(self.post('/api/newsletter/unsubscribe', {'token': 'a' * 43}).status_code, 200)
+            self.assertEqual(self.post('/api/newsletter/unsubscribe', {'token': 'a' * 43}).status_code, 400)
         remove.assert_not_called()
 
     def test_account_toggle_passes_the_sign_and_removes_when_turned_off(self):

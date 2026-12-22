@@ -78,8 +78,9 @@ def unsubscribe(data):
     if not isinstance(data, dict) or set(data) != {'token'} or not isinstance(data['token'], str) or not TOKEN.fullmatch(data['token']):
         raise ValueError('Use the full unsubscribe link provided with your email.')
     row = Subscriber.objects.filter(unsubscribe_token=data['token']).first()
-    if row:
-        unsubscribe_email(row.email)
+    if row is None:
+        raise ValueError('This link no longer works.')
+    unsubscribe_email(row.email)
     return {'ok': True}
 
 

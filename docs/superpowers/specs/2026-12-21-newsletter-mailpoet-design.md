@@ -208,7 +208,7 @@ an unsubscribe link and the address, then deletes the draft. It sends nothing.
    the main site does not talk to MailPoet yet. From here the Sunday job makes real drafts and test copies.
 5. **After approval, the live test:** secret set, `MAILPOET_ONLY` holding Glenn's own addresses with different signs, a
    real send to them, and the checks under Testing.
-6. **On Glenn's word:** empty `MAILPOET_ONLY`. Existing subscribers each get one confirmation email.
+6. **On Glenn's word:** set `MAILPOET_ONLY` to `everyone` (empty means nobody). Existing subscribers each get one confirmation email.
 7. **On Glenn's word:** reopen the signup form. Remove Mailchimp's code, cron file, log, wrapper and settings. Closing
    the Mailchimp account is Glenn's.
 

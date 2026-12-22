@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from newsletter import mailpoet
@@ -12,6 +13,9 @@ class Command(BaseCommand):
     def handle(self, **options):
         if not mailpoet.configured():
             self.stdout.write('MailPoet not configured; nothing to do.')
+            return
+        if not settings.MAILPOET_ONLY:
+            self.stdout.write('MAILPOET_ONLY is empty; nobody is passed on.')
             return
         # ponytail: full diff each run, fine to a few thousand members.
         listed = {member.email: member for member in mailpoet.members()}

@@ -39,6 +39,13 @@
         body: JSON.stringify(email.required ? {email: email.value.trim()} : {token}),
         signal: AbortSignal.timeout(15000)
       });
+      if (response.status === 400 && !email.required) {
+        document.querySelector('#unsubscribe-email-row').hidden = false;
+        email.required = true;
+        signForm.hidden = true;
+        status.textContent = 'This link no longer works. Enter your email address to leave.';
+        return;
+      }
       if (!response.ok) throw Error();
       try { localStorage.removeItem('arcana-newsletter-subscribed-v1'); } catch {}
       status.textContent = 'Your request is complete. Any matching signup has been removed.';

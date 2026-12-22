@@ -14,7 +14,24 @@ DB=ishtar_news
 MAILPOET=5.48.0
 SRC=$(cd "$(dirname "$0")" && pwd)
 cd /
-wpc() { sudo -u "$ME" env HOME="$STATE" wp --path="$WEB" "$@"; }
+wpc() { sudo -u "$ME" env HOME="$STATE" php -d sendmail_path=/bin/false /usr/local/bin/wp --path="$WEB" "$@"; }
+
+# put <file> <test>: writes a server-wide config file from stdin and tests it. A refused file is undone at
+# once: left behind, it would take every site on this server down at the next restart.
+put() {
+  local file=$1 old=; shift
+  if [ -e "$file" ]; then old=$(mktemp); cat "$file" > "$old"; fi
+  cat > "$file"
+  if ! "$@"; then
+    if [ -n "$old" ]; then cat "$old" > "$file"; else rm -f "$file" "/etc/nginx/sites-enabled/${file##*/}"; fi
+    echo "$file was refused and has been undone. Nothing was reloaded."
+    exit 1
+  fi
+  if [ -n "$old" ]; then rm -f "$old"; fi
+}
+php_ok() { php-fpm8.3 -t; }
+nginx_ok() { nginx -t -q; }
+site_ok() { ln -sfn "$SITE" "/etc/nginx/sites-enabled/$HOST" && nginx -t -q; }
 
 for f in ishtar-newsletter.php home.html update-mailpoet.sh; do [ -f "$SRC/$f" ] || { echo "missing $SRC/$f"; exit 1; }; done
 php -l "$SRC/ishtar-newsletter.php" >/dev/null
@@ -29,7 +46,7 @@ touch /var/log/ishtar-news.err "$STATE/mailpoet.lock"
 chown "$ME:$ME" /var/log/ishtar-news.err "$STATE/mailpoet.lock" && chmod 640 /var/log/ishtar-news.err
 
 # --- PHP pool of its own ---
-cat > /etc/php/8.3/fpm/pool.d/ishtar-news.conf <<CONF
+put /etc/php/8.3/fpm/pool.d/ishtar-news.conf php_ok <<CONF
 [$ME]
 user = $ME
 group = $ME
@@ -50,7 +67,6 @@ php_admin_flag[display_errors] = off
 php_admin_flag[log_errors] = on
 php_admin_value[error_log] = /var/log/ishtar-news.err
 CONF
-php-fpm8.3 -t 2>/dev/null || { php-fpm8.3 -t; exit 1; }
 systemctl reload php8.3-fpm
 
 # --- database and wp-config.php, first run only ---
@@ -115,26 +131,33 @@ wpc plugin auto-updates disable mailpoet --quiet 2>/dev/null || true
 wpc ishtar setup
 
 # --- nginx ---
-echo 'limit_req_zone $binary_remote_addr zone=ishtar_news_login:1m rate=5r/m;' > /etc/nginx/conf.d/ishtar-news-rate.conf
+put /etc/nginx/conf.d/ishtar-news-rate.conf nginx_ok <<'CONF'
+limit_req_zone $binary_remote_addr zone=ishtar_news_login:1m rate=5r/m;
+CONF
 SITE=/etc/nginx/sites-available/$HOST
 if [ ! -d "/etc/letsencrypt/live/$HOST" ]; then
-  printf 'server {\n  listen 80;\n  listen [::]:80;\n  server_name %s;\n  root %s;\n}\n' "$HOST" "$WEB" > "$SITE"
-  ln -sfn "$SITE" "/etc/nginx/sites-enabled/$HOST"
-  nginx -t -q && systemctl reload nginx
+  put "$SITE" site_ok <<CONF
+server { listen 80; listen [::]:80; server_name $HOST; access_log off; root $STATE/issues; }
+CONF
+  systemctl reload nginx
   certbot certonly --nginx -d "$HOST" --non-interactive --quiet
 fi
-cat > "$SITE" <<CONF
+put "$SITE" site_ok <<CONF
 # Written by server/mailpoet/install.sh. Change it there.
+# No access log: MailPoet's confirm and unsubscribe links carry the reader's address.
 server {
   listen 80;
   listen [::]:80;
   server_name $HOST;
+  access_log off;
   return 301 https://$HOST\$request_uri;
 }
 server {
   listen 443 ssl;
   listen [::]:443 ssl;
   server_name $HOST;
+  access_log off;
+  error_log /var/log/nginx/error.log crit;
   ssl_certificate /etc/letsencrypt/live/$HOST/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/$HOST/privkey.pem;
   include /etc/letsencrypt/options-ssl-nginx.conf;
@@ -149,9 +172,8 @@ server {
 
   location / { try_files \$uri \$uri/ /index.php?\$args; }
 
-  # The main site's private interface: its own secret, and nothing about it in the access log.
+  # The main site's private interface, behind its own secret.
   location ^~ /wp-json/ishtar/ {
-    access_log off;
     include fastcgi_params;
     fastcgi_param SCRIPT_FILENAME $WEB/index.php;
     fastcgi_param SCRIPT_NAME /index.php;
@@ -172,8 +194,6 @@ server {
   }
 }
 CONF
-ln -sfn "$SITE" "/etc/nginx/sites-enabled/$HOST"
-nginx -t -q
 systemctl reload nginx
 
 # --- commands ---
@@ -190,7 +210,7 @@ cat > /usr/local/bin/ishtar-newsletter-draft <<DRAFT
 set -eu
 case "\${1:-}" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) echo 'usage: ishtar-newsletter-draft YYYY-MM-DD'; exit 2 ;; esac
 cd $WEB
-exec sudo -u $ME env HOME=$STATE wp --path=$WEB ishtar draft "\$1" --replace --test
+exec sudo -u $ME env HOME=$STATE php -d sendmail_path=/bin/false /usr/local/bin/wp --path=$WEB ishtar draft "\$1" --replace --test
 DRAFT
 cat > /usr/local/bin/ishtar-news-password <<PASSWD
 #!/bin/bash

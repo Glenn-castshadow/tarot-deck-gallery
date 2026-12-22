@@ -15,6 +15,7 @@ function is_email($text) { return filter_var($text, FILTER_VALIDATE_EMAIL); }
 function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
 function update_option($name, $value, $autoload = null) { $GLOBALS['options'][$name] = $value; return true; }
 function esc_html($text) { return htmlspecialchars($text, ENT_QUOTES); }
+function home_url() { return 'https://news.example.test'; }
 function esc_url($url) { return htmlspecialchars($url, ENT_QUOTES); }
 
 $count = 0;
@@ -217,5 +218,14 @@ check(ishtar_shows_home(true, []) && ishtar_shows_home(true, ['utm_source' => 'x
 check(!ishtar_shows_home(false, []), 'other addresses are not');
 foreach (['mailpoet_router', 'mailpoet_page', 'mailpoet_form_iframe', 'preview'] as $key) check(!ishtar_shows_home(true, [$key => '']), "a link with $key goes to WordPress");
 check(is_file(dirname(__DIR__) . '/server/mailpoet/home.html'), 'there is a home page to show');
+
+// MailPoet's container refuses to hand out MetaInfo (5.48.0), so the test copy must not ask it to.
+eval('namespace MailPoet\DI; class ContainerWrapper { static function getInstance() { return new self; } function get($name) { throw new \Exception("$name has been removed or inlined"); } }');
+eval('namespace MailPoet\Mailer; class MetaInfo { function getPreviewMetaInfo() { return ["email_type" => "preview"]; } }');
+check(ishtar_test_options()['meta'] === ['email_type' => 'preview'], 'the test copy can be described to the sending service');
+
+check(ishtar_has_way_out('<a href="https://n.test/?mailpoet_router&amp;endpoint=subscription&amp;action=confirm_unsubscribe&amp;data=x">Unsubscribe</a>'), 'a working unsubscribe link');
+check(ishtar_has_way_out('Unsubscribe https://n.test/?mailpoet_router&endpoint=subscription&action=unsubscribe&data=x'), 'and in the plain half');
+check(!ishtar_has_way_out('<a href="">Unsubscribe</a>') && !ishtar_has_way_out('Unsubscribe'), 'the word alone is not a way out');
 
 echo "$count checks passed\n";

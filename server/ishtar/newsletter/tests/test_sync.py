@@ -25,6 +25,7 @@ def emails():
     return sorted(Subscriber.objects.values_list('email', flat=True))
 
 
+@override_settings(MAILPOET_ONLY={'everyone'})
 class SyncTests(TestCase):
     def run_sync(self, *members, configured=True, push=None, fails=False):
         out = io.StringIO()
@@ -108,6 +109,13 @@ class SyncTests(TestCase):
             Subscriber.objects.filter(email='back@example.com').update(consent_at=NOW + timedelta(minutes=1))
         self.run_sync(there('also@example.com', sign='aries'), there('back@example.com', 'unsubscribed', left_at=NOW + timedelta(seconds=1)), push=meanwhile)
         self.assertIn('back@example.com', emails())
+
+    @override_settings(MAILPOET_ONLY=set())
+    def test_an_empty_only_stops_the_run_and_says_so(self):
+        row('keep@example.com')
+        self.assertIn('MAILPOET_ONLY is empty', self.run_sync(there('keep@example.com', 'unsubscribed')))
+        self.push.assert_not_called(); self.remove.assert_not_called()
+        self.assertEqual(emails(), ['keep@example.com'])
 
     def test_unconfigured_run_touches_nothing(self):
         row('keep@example.com')

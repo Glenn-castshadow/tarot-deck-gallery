@@ -55,9 +55,9 @@ Three lines in `/etc/ishtar-app.env` (then `systemctl restart ishtar-app`):
 
 - `MAILPOET_URL=https://news.ishtarinsights.com`
 - `MAILPOET_SECRET=` the same value as `ISHTAR_SECRET` in the news site's `wp-config.php`. **Empty turns the link off.**
-- `MAILPOET_ONLY=` addresses, comma separated. While it is set, nobody else is passed on or removed. **Set it before
-  the secret** for a live test. Emptying it makes the next run send every existing subscriber a confirmation email,
-  so that needs Glenn's yes.
+- `MAILPOET_ONLY="one@example.com,two@example.com"` in quotes: only these are passed on or removed. **Empty means
+  nobody.** `MAILPOET_ONLY="everyone"` opens it to the whole list, and the next run then sends every existing
+  subscriber a confirmation email, so that needs Glenn's yes.
 
 ## The news site
 
@@ -74,7 +74,8 @@ Three lines in `/etc/ishtar-app.env` (then `systemctl restart ishtar-app`):
   ishtar-news-update-mailpoet <version>` updates it, runs the self-check, and puts the old version and database back
   if the check fails. WordPress installs its own small security updates.
 - Self-check: `wp ishtar check` renders all thirteen versions through MailPoet and compares every reading.
-- Opens and clicks are not tracked.
+- Opens and clicks are not tracked, readers' time zones are not collected, and nginx keeps no access log: MailPoet's
+  links carry the reader's address.
 - Plain PHP mail is switched off on this site; email leaves only through MailPoet's sending service.
 - To take it all down: empty `MAILPOET_SECRET`, then remove `/etc/cron.d/ishtar-news`. The main site keeps working.
 

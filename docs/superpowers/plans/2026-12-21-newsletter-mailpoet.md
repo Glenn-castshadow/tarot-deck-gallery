@@ -175,7 +175,7 @@ check(ishtar_name_text_half(['html' => '[ishtar:sign_2026_12_28]', 'text' => '[i
 
 **Interfaces:**
 - Consumes: Task 3's REST routes.
-- Settings: `MAILPOET_URL` (default `https://news.ishtarinsights.com`), `MAILPOET_SECRET` (default empty, every call a no-op), `MAILPOET_ONLY` (comma list to a lowercase set; empty means everyone). `NEWSLETTER_ISSUE_DIR` goes.
+- Settings: `MAILPOET_URL` (default `https://news.ishtarinsights.com`), `MAILPOET_SECRET` (default empty, every call a no-op), `MAILPOET_ONLY` (comma list to a lowercase set; empty means nobody, `everyone` opens it). `NEWSLETTER_ISSUE_DIR` goes.
 - `mailpoet.SIGNS`, `configured()`, `allowed(email)`, `push(subscriber, resubscribe=False)`, `remove(email)`, `members()` yielding `Member(email, sign, status, left_at, confirmations)`, `_request(method, path, body=None)`.
 - `views.change_sign(data)` at `POST /api/newsletter/sign` with exactly `{token, sunSign}`; `sunSign` may be `''`.
 
@@ -285,7 +285,7 @@ Output line: `pushed=N repaired=N removed=N deleted=N waiting=N failed=N`, where
 
 **Gate:** two separate yeses from Glenn: contacting existing subscribers, and reopening signup.
 
-- [ ] **Step 1:** Empty `MAILPOET_ONLY`; run `sync_mailpoet`; existing subscribers each get one confirmation email. Remove the test addresses.
+- [ ] **Step 1:** Set `MAILPOET_ONLY="everyone"`; run `sync_mailpoet`; existing subscribers each get one confirmation email. Remove the test addresses.
 - [ ] **Step 2:** Show the signup form and the account card again (undo the hiding from the "newsletter-closed" change, raise `?v=`), run the suite, publish.
 - [ ] **Step 3:** Remove the `MAILCHIMP_*` lines from `/etc/ishtar-app.env` and the old log, on Glenn's word. Closing the Mailchimp account is his.
 - [ ] **Step 4:** After the next Sunday run: the job log says 0, one draft is waiting, and the test copy arrived. Record in `docs/deployment.md`, commit, push, and log the outcome to Honcho.

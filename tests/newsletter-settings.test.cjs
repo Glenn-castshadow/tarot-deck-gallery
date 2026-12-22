@@ -76,6 +76,24 @@ test('leaving by the private link sends the token', async () => {
   assert.equal(b.node('#sign-form').hidden, true, 'nothing left to set');
 });
 
+test('leaving by an old link never claims success, and offers the address instead', async () => {
+  const b = boot({hash: '#' + TOKEN, status: 400});
+  await b.submit('#unsubscribe-form');
+  assert.equal(b.node('#unsubscribe-status').textContent, 'This link no longer works. Enter your email address to leave.');
+  assert.deepEqual([b.node('#unsubscribe-form').hidden, b.node('#unsubscribe-email-row').hidden, b.node('#sign-form').hidden], [false, false, true]);
+  b.node('#unsubscribe-email').value = 'reader@example.com';
+  await b.submit('#unsubscribe-form');
+  assert.deepEqual(b.calls[1][1], {email: 'reader@example.com'});
+});
+
+test('the privacy pages match what happens', () => {
+  assert.doesNotMatch(read('privacy.html'), /own computer/);
+  assert.match(read('privacy.html'), /daily horoscope and the newsletter are written by Claude/);
+  assert.match(read('newsletter-privacy.html'), /IP address you confirmed from/);
+  assert.match(read('server/mailpoet/ishtar-newsletter.php'), /'collect_subscriber_timezones\.enabled' => ''/);
+  assert.equal(read('server/mailpoet/install.sh').match(/^server \{\n(?:.*\n)*?\}/gm).filter(block => !/^  access_log off;/m.test(block)).length, 0, 'the news site logs no visits: its links carry addresses');
+});
+
 test('the permission wording and its version agree everywhere', () => {
   const settings = read('server/ishtar/ishtar/settings.py');
   const [, version] = settings.match(/NEWSLETTER_CONSENT_VERSION = '([^']+)'/), [, text] = settings.match(/NEWSLETTER_CONSENT_TEXT = '([^']+)'/);

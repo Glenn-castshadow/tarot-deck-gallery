@@ -356,6 +356,16 @@ function ishtar_as_sent($newsletter, array $reader): array {
   }
 }
 
+/** How the test copy is described to the sending service. MailPoet's container does not hand out MetaInfo. */
+function ishtar_test_options(): array {
+  return ['unsubscribe_url' => home_url(), 'meta' => (new \MailPoet\Mailer\MetaInfo())->getPreviewMetaInfo()];
+}
+
+/** MailPoet's own unsubscribe link, not only the word. */
+function ishtar_has_way_out(string $body): bool {
+  return (bool) preg_match('/mailpoet_router\S*action=(confirm_)?unsubscribe/', $body);
+}
+
 class Ishtar_Command {
   /** Creates the list, the custom fields and MailPoet's settings. Safe to run again. */
   public function setup() {
@@ -368,7 +378,8 @@ class Ishtar_Command {
     $sender = ['name' => 'Ishtar Insights', 'address' => 'newsletter@ishtarinsights.com'];
     $settings = ishtar_mailpoet('Settings\SettingsController');
     foreach (['sender' => $sender, 'reply_to' => $sender, 'signup_confirmation.enabled' => '1', 'tracking.level' => 'basic',
-      'mss_super_sending.enabled' => '', 'cron_trigger.method' => 'Linux Cron', 'analytics.enabled' => ''] as $key => $value) {
+      'mss_super_sending.enabled' => '', 'cron_trigger.method' => 'Linux Cron', 'analytics.enabled' => '',
+      'collect_subscriber_timezones.enabled' => ''] as $key => $value) {
       $settings->set($key, $value);
     }
     WP_CLI::success('list, two custom fields and settings are in place');
@@ -415,6 +426,8 @@ class Ishtar_Command {
       'signs' => array_combine(ISHTAR_SIGNS, array_map($reading, ISHTAR_SIGNS)),
       'none' => ['html' => '<a href="[ishtar:settings]">Reading for nobody</a>', 'text' => 'Reading for nobody [ishtar:settings]']];
     try {
+      ishtar_test_options();
+      ishtar_mailpoet('Mailer\MailerFactory');
       $newsletter = ishtar_save_draft($issue, 'Self-check address', null);
       foreach ([...ISHTAR_SIGNS, ''] as $sign) {
         $link = ISHTAR_SETTINGS_PAGE . '#' . str_repeat('x', 43);
@@ -422,6 +435,7 @@ class Ishtar_Command {
           $who = $sign ?: 'nobody';
           $want = ['Shared sky', $sign ? "Reading for $who costs \$1 \\0 🌙" : 'Reading for nobody', $link, 'Unsubscribe', 'Self-check address'];
           foreach ($want as $text) if (!str_contains($body, $text)) throw new RuntimeException("$who, $half: \"$text\" is missing.");
+          if (!ishtar_has_way_out($body)) throw new RuntimeException("$who, $half: the unsubscribe link is empty.");
           if (substr_count($body, 'Reading for') !== 1) throw new RuntimeException("$who, $half: more than one reading.");
           if (preg_match('/\[\w+:(?!\/\/)[^\]]*\]/', $body, $code)) throw new RuntimeException("$who, $half: $code[0] was not filled in.");
           if ($half === 'text' && preg_match('/<\/?(table|td|a)\b/i', $body)) throw new RuntimeException("$who, text: contains HTML.");
@@ -440,8 +454,7 @@ class Ishtar_Command {
     $sign = defined('ISHTAR_TEST_SIGN') && in_array(ISHTAR_TEST_SIGN, ISHTAR_SIGNS, true) ? ISHTAR_TEST_SIGN : '';
     $email = ['id' => $newsletter->getId(), 'subject' => 'Test: ' . $newsletter->getSubject(),
       'body' => ishtar_as_sent($newsletter, ['sign' => $sign, 'settings' => ISHTAR_SETTINGS_PAGE])];
-    $result = ishtar_mailpoet('Mailer\MailerFactory')->getDefaultMailer()->send($email, ISHTAR_TEST_EMAIL, [
-      'unsubscribe_url' => home_url(), 'meta' => ishtar_mailpoet('Mailer\MetaInfo')->getPreviewMetaInfo()]);
+    $result = ishtar_mailpoet('Mailer\MailerFactory')->getDefaultMailer()->send($email, ISHTAR_TEST_EMAIL, ishtar_test_options());
     if (empty($result['response'])) throw new RuntimeException('The draft is saved, but the test copy was refused: ' . (isset($result['error']) ? $result['error']->getMessage() : 'no reason given'));
     WP_CLI::log('test copy accepted' . ($sign ? " ($sign)" : ' (no sign)'));
   }

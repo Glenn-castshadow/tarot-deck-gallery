@@ -19,8 +19,9 @@ def configured():
 
 
 def allowed(email):
-    """MAILPOET_ONLY keeps a live test away from real subscribers. Empty means everyone."""
-    return not settings.MAILPOET_ONLY or email.lower() in settings.MAILPOET_ONLY
+    """MAILPOET_ONLY is a list of addresses, or the word everyone. Empty means nobody, so a slip
+    in the settings file cannot send the whole list a confirmation email."""
+    return bool(settings.MAILPOET_ONLY & {'everyone', email.lower()})
 
 
 def _request(method, path, body=None):
