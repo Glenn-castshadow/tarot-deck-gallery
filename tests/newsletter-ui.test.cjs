@@ -60,10 +60,10 @@ test('an unsubscribed account overrides and clears an old guest flag',()=>{
   b.change({signedIn:false,email:null,newsletter:false});
   assert.equal(b.nodes.get('.newsletter-signup').hidden,false);
 });
-test('a blank sign is left out of the payload and consent version is v2',async()=>{
+test('a blank sign is left out of the payload and consent version is v3',async()=>{
   const b=boot();
   await b.submit();
-  assert.deepEqual(b.bodies[0],{email:'reader@example.com',consent:true,consentVersion:'2026-09-18-v2'});
+  assert.deepEqual(b.bodies[0],{email:'reader@example.com',consent:true,consentVersion:'2026-12-21-v3'});
 });
 test('a chosen sign is sent as sunSign',async()=>{
   const b=boot(); b.document.querySelector('#newsletter-sign').value='leo';

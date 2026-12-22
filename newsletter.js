@@ -67,7 +67,7 @@
       } else {
         const response = await fetch('/api/newsletter/subscribe', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({email: submittedEmail, consent: true, consentVersion: '2026-09-18-v2', ...(sunSign && {sunSign})}),
+          body: JSON.stringify({email: submittedEmail, consent: true, consentVersion: '2026-12-21-v3', ...(sunSign && {sunSign})}),
           signal: AbortSignal.timeout(15000)
         });
         if (!response.ok) throw new Error(response.status === 429 ? 'Please wait a minute before trying again.' : 'We could not save your signup. Please try again.');
