@@ -25,7 +25,7 @@ add_filter('mailpoet_newsletter_shortcode', 'ishtar_shortcode', 10, 6);
 add_filter('mailpoet_manage_subscription_page_form_fields', 'ishtar_empty_manage_page');
 add_action('rest_api_init', 'ishtar_routes');
 add_action('template_redirect', 'ishtar_home');
-add_action('wp_head', 'ishtar_palette', 100);
+add_action('template_redirect', 'ishtar_page', 99);
 if (defined('WP_CLI') && WP_CLI) WP_CLI::add_command('ishtar', 'Ishtar_Command');
 
 function ishtar_issue(string $week): array {
@@ -310,16 +310,33 @@ function ishtar_home(): void {
   exit;
 }
 
-/** MailPoet's own pages in the newsletter's colours, without the theme's menus. */
-function ishtar_palette(): void {
+/** MailPoet's confirm and unsubscribe pages, without the theme: no date, search or "Keep reading". */
+function ishtar_page(): void {
+  if (!is_singular('mailpoet_page')) return;
+  // "Accidentally unsubscribed?" would lead to MailPoet's settings page, which ishtar_empty_manage_page empties.
+  add_shortcode('mailpoet_manage', fn() => '<a href="https://ishtarinsights.com/">Join again on Ishtar Insights</a>');
+  echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
+  if (!current_theme_supports('title-tag')) echo '<title>' . esc_html(wp_get_document_title()) . '</title>';
+  wp_head();
   echo '<style>
-html, body { background: #160c20 !important; color: #e9dfee !important; }
+html, body { margin: 0; background: #160c20 !important; color: #e9dfee !important; }
 body { font: 17px/1.7 Arial, Helvetica, sans-serif !important; }
-h1, h2, h3 { color: #fffaf4 !important; font-family: Georgia, serif !important; }
-a { color: #e6b17e !important; }
-header.wp-block-template-part, footer.wp-block-template-part, .site-header, .site-footer { display: none !important; }
-main { max-width: 640px; margin: 0 auto !important; padding: 48px 24px; }
-</style>';
+main { max-width: 600px; min-height: 100vh; margin: 0 auto; background: #20152b; }
+main > img { display: block; width: 100%; height: auto; }
+main > div { padding: 30px 28px 40px; }
+h1, h2, h3 { color: #fffaf4 !important; font-family: Georgia, serif !important; line-height: 1.2; }
+h1 { margin: 0 0 18px; font-size: 30px; }
+main a { color: #e6b17e !important; }
+</style></head><body><main><img src="https://ishtarinsights.com/assets/newsletter/masthead.jpg" width="600" height="215" alt="Ishtar Insights"><div>';
+  while (have_posts()) {
+    the_post();
+    echo '<h1>' . get_the_title() . '</h1>';
+    the_content();
+  }
+  echo '</div></main>';
+  wp_footer();
+  echo '</body></html>';
+  exit;
 }
 
 /* ---- Server commands ---- */
