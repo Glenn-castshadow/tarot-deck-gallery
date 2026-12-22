@@ -1,79 +1,97 @@
-# Newsletter signup operations
+# Newsletter operations
 
-## Mailchimp audience sync (2026-09-18)
+One email a week goes to the whole list through **MailPoet**, in a WordPress site of its own at
+`news.ishtarinsights.com` on the same VPS. Each reader gets the week's sky and the reading for their own sign.
+Glenn chose MailPoet on 2026-12-21; it replaces Mailchimp, which was used from 2026-09-18 to 2026-09-27 and whose
+rules do not allow this kind of content. Design: `docs/superpowers/specs/2026-12-21-newsletter-mailpoet-design.md`.
 
-Design: `docs/superpowers/specs/2026-09-18-newsletter-mailchimp-sync-design.md`.
+**Nothing in this repo or on the server sends to the list. Glenn sends, by pressing Send in MailPoet.**
 
-- The VPS table stays the source of truth. `newsletter/mailchimp.py` is the only code that talks
-  to Mailchimp and does nothing while `MAILCHIMP_API_KEY` is unset.
-- Signup, sign change and unsubscribe push inline (5 s timeout, failures swallowed and logged
-  without the address). `manage.py sync_mailchimp` runs from `/etc/cron.d/ishtar-app-mailchimp`
-  every 10 minutes and repairs any difference, including unsubscribes and bounces that happened
-  inside Mailchimp. It prints counts only.
-- New members enter Mailchimp as `pending`; Mailchimp's confirmation email is the double opt-in.
-  Rows recorded under consent v1 are pushed the same way, so the confirmation is their fresh opt-in.
-- Merge fields: `SIGN` (the chosen sun sign or empty) and `SITEUNSUB` (the VPS unsubscribe URL).
-  Every campaign template must link `*|SITEUNSUB|*` or Mailchimp's own unsubscribe tag.
-- Consent version `2026-09-18-v2` names Mailchimp. `Subscriber.sun_sign` is the only new stored field.
-- `newsletter/mailchimp.py` calls the Mailchimp Marketing REST API directly with stdlib `urllib`
-  (HTTP Basic auth, 5 s timeout). `mailchimp-marketing`, Mailchimp's official SDK, was tried and
-  dropped: its licence (Mailchimp's own "Client Library License Agreement") is not open source.
-- Glenn's manual setup: audience with double opt-in on, the two merge fields, sending-domain
-  authentication, and the three `MAILCHIMP_*` lines in `/etc/ishtar-app.env`.
-- Deployed 2026-09-18 at `8a638d9` (docs/deployment.md). Account: Mailchimp data centre `us12`, audience
-  "Ishtar Insights" `4b20600701`, from-address `newsletter@ishtarinsights.com`. Mail to the domain is
-  forwarded by ImprovMX (catch-all to Glenn's inbox); the MX, SPF and DKIM records are in the Bluehost
-  portal under Domains, Advanced DNS.
-- Order: finish Glenn's four manual steps above before the site release that carries the new
-  signup copy, because that copy promises a confirmation email that is only sent once the key is
-  set. Do sending-domain authentication before the key goes into `/etc/ishtar-app.env`: the first
-  configured reconcile pushes every existing subscriber as `pending`, and Mailchimp sends them all
-  a confirmation email at once.
-- Reconcile errors append to `/var/log/ishtar-mailchimp.err` on the VPS; the file holds counts and
-  tracebacks with md5 member hashes, never addresses.
-- In Mailchimp, unsubscribe contacts, do not archive them. Archived contacts are invisible to the
-  reconcile, which would push them again as `pending`.
-- Known and accepted: someone who unsubscribes inside Mailchimp and signs up again on the site
-  within the same ten-minute window is removed once more by the next run and has to sign up again.
-- The reconcile refuses to run when the database has no subscribers but the audience does, and it
-  keeps going past individual rejected addresses, reporting `failed=N`.
+## The weekly routine
 
-Deployed 2026-09-09 as a stdlib service; moved into the Django account service on 2026-09-10
-(server/ishtar, `newsletter` app) with the same public contract. Glenn chose private VPS storage
-for export later.
+1. Sunday 04:30: `Ishtar-Weekly-Prose` writes, proofreads, builds, copies the issue to
+   `/var/lib/ishtar-news/issues/<monday>/` and runs `ishtar-newsletter-draft <monday>`, which makes or replaces
+   the draft `Ishtar Insights <monday>` and sends one test copy to Glenn.
+2. Glenn reads the test copy, opens the draft at `https://news.ishtarinsights.com/wp-admin`, and presses Send.
 
-Current service (2026-09-10 onward):
+By hand, for a week that failed (the log says where):
 
-- Service: `ishtar-app`, user `ishtar-app`, loopback `127.0.0.1:8138`, same `/api/newsletter/`
-  paths and responses as before (200 `{"ok": true}`, 400, 403 foreign Origin, 413, 415).
-- Database: `/var/lib/ishtar-app/db.sqlite3` (table `newsletter_subscriber`), nightly backup to
-  `/var/backups/ishtar-app`. Signed-in members can toggle the same subscription from the account panel.
-- Retired: unit `ishtar-newsletter` on 8137 is disabled after cutover; its database stays in place
-  for rollback. `server/newsletter.py` is kept only as the import fixture reference.
+- `node tools/review_weekly_prose.cjs` lists corrections the guards refused; `--accept <key>` or `--reject <key>`.
+- `node tools/build_newsletter.cjs [--week YYYY-MM-DD] [--subject 1|2|3] [--push]` writes `issue.json`, its checksum
+  and `preview.html` (every reader's version, desktop and phone) under `output/newsletter/<monday>/`. Exit codes: 0
+  built; 1 not a Monday, no file, or the copy to the VPS failed; 4 the overview is not fit to send; 5 a sign is
+  not; 6 one reader's email is over 90 KB (Gmail clips at about 102).
+- `ssh vps ishtar-newsletter-draft <monday>` makes the draft again. It refuses a week that was already sent, an
+  issue whose checksum is wrong, and any week while `ISHTAR_ADDRESS` is empty.
 
-Original notes (2026-09-09):
+## How one draft becomes thirteen emails
 
+The draft holds one code, `[ishtar:issue_2026_12_28]`. As MailPoet sends each email, the add-on
+`server/mailpoet/ishtar-newsletter.php` (installed in `mu-plugins`) fills in the frame and the reader's own section
+from the issue file. A reader with no sign gets an invitation to choose one. Do not edit the draft's text in
+MailPoet: change the week's text here, build and draft again. Do not remove an issue folder whose email may still
+be sending. The minute-by-minute MailPoet job refuses to run when the add-on is missing, so raw codes are never sent.
 
-- Service: `ishtar-newsletter`, user `ishtar-newsletter`, loopback `127.0.0.1:8137`.
-- Source on server: `/opt/ishtar-newsletter/newsletter.py`.
-- Database: `/var/lib/ishtar-newsletter/subscribers.sqlite3` (directory 0700, file 0600).
-- Nginx proxies only `/api/newsletter/`; request limit 1 KB, 10/minute/IP with burst 10.
-- Validated same-site Origin, explicit consent and fixed consent text version required.
-- Only email, consent timestamp/version/text and unsubscribe token are retained. No birth details.
-- Subscriber DB and export are never served as website files. No public list endpoint.
-- Until 2026-09-18: No email is sent. Address ownership is NOT verified: this is single opt-in capture.
-- Before importing/sending, select a delivery provider, update newsletter privacy with that provider,
-  and configure sender identity, sending-domain authentication and unsubscribe handling.
-- `unsubscribe.html` removes by address or by per-subscriber token in URL fragment.
-  Every future email must carry a working unsubscribe link. Re-export immediately before
-  importing a list so previous removals are respected; after migration sync removals with provider.
-- Do not create public exports or put subscriber data in Git/Honcho/logs.
+Everything the writer produces is escaped for HTML and stripped of `[` and `]`, so a reading cannot contain a code.
+
+## Who is on the list
+
+- The site's own table (`newsletter_subscriber`) is the source of truth: address, sign, permission, private token.
+- Signup, sign change and leaving are passed on at once by `newsletter/mailpoet.py`. `manage.py sync_mailpoet`, from
+  `/etc/cron.d/ishtar-app-mailpoet`, compares both sides every 10 minutes and repairs differences, including people
+  who unsubscribed in MailPoet and addresses that bounced. It prints counts, never addresses. Errors:
+  `/var/log/ishtar-mailpoet.err`. If MailPoet does not answer properly, it stops and changes nothing.
+- A new person is `unconfirmed` until they press the link in MailPoet's confirmation email.
+- **In MailPoet, unsubscribe people; never delete them.** A deleted person looks new to the sync and would be asked to
+  confirm again.
+- "Change your sign" in each issue opens `unsubscribe.html#<token>`, which is also the page for leaving. MailPoet's
+  own "manage subscription" page is emptied on purpose: saving it would silently unsubscribe the reader.
+- Consent version `2026-12-21-v3` names MailPoet. It is in `ishtar/settings.py`, `newsletter.js` and the three signup
+  forms; `tests/newsletter-settings.test.cjs` keeps them equal.
+
+### Turning the link on and off
+
+Three lines in `/etc/ishtar-app.env` (then `systemctl restart ishtar-app`):
+
+- `MAILPOET_URL=https://news.ishtarinsights.com`
+- `MAILPOET_SECRET=` the same value as `ISHTAR_SECRET` in the news site's `wp-config.php`. **Empty turns the link off.**
+- `MAILPOET_ONLY=` addresses, comma separated. While it is set, nobody else is passed on or removed. **Set it before
+  the secret** for a live test. Emptying it makes the next run send every existing subscriber a confirmation email,
+  so that needs Glenn's yes.
+
+## The news site
+
+- Built by `server/mailpoet/install.sh`, run as root on the VPS; safe to run again. Copy the files with
+  `git archive <commit> server/mailpoet | ssh vps 'tar -x -C <new folder>'`: a Windows checkout has the wrong line
+  endings for the server.
+- User, database and PHP pool of its own: `ishtar-news`, `ishtar_news`. Files `/var/www/news.ishtarinsights.com`,
+  issues `/var/lib/ishtar-news/issues`, errors `/var/log/ishtar-news.err`, nightly dump at 03:35 to
+  `/var/backups/ishtar-news` (14 kept). These hold addresses: never copy them into Git, Honcho or a log.
+- `wp-config.php` holds `ISHTAR_ADDRESS` (the mailing address the law requires in each email), `ISHTAR_TEST_EMAIL`,
+  `ISHTAR_TEST_SIGN` and `ISHTAR_SECRET`.
+- Glenn's password: `ssh -t vps ishtar-news-password`. It is not shown or stored.
+- **MailPoet never updates itself**, because the add-on uses two of its internal parts. `ssh vps
+  ishtar-news-update-mailpoet <version>` updates it, runs the self-check, and puts the old version and database back
+  if the check fails. WordPress installs its own small security updates.
+- Self-check: `wp ishtar check` renders all thirteen versions through MailPoet and compares every reading.
+- Opens and clicks are not tracked.
+- Plain PHP mail is switched off on this site; email leaves only through MailPoet's sending service.
+- To take it all down: empty `MAILPOET_SECRET`, then remove `/etc/cron.d/ishtar-news`. The main site keeps working.
+
+Mail to `newsletter@ishtarinsights.com` is forwarded by ImprovMX to Glenn; the domain's mail records are in the
+Bluehost portal under Domains, Advanced DNS.
+
+**Signup is closed since 2026-12-21 (Glenn's decision), because nothing is being sent.** The fields on `/charts/`,
+`/eastern/` and `/numerology/` sit in `<div hidden data-newsletter-closed>`, and the account page shows its
+newsletter card only to someone already subscribed, so they can leave. The API and existing signups are unchanged.
+To reopen: remove the three wrappers, remove the `.hidden` line in `account.js` `render` and the `hidden` on the card
+in `account/index.html`, rekey `account.js`, and delete the "signup is closed" test in `tests/pages.test.cjs`.
 
 ## Weekly reading (piece 2, 2026-09-18)
 
 Spec: `docs/superpowers/specs/2026-09-18-newsletter-weekly-reading-design.md`. Measurements:
-`docs/superpowers/plans/2026-09-18-newsletter-weekly-reading-probe.md`. Nothing here sends email or calls
-Mailchimp; piece 3 reads the file this produces.
+`docs/superpowers/plans/2026-09-18-newsletter-weekly-reading-probe.md`. Nothing here sends email;
+the builder reads the file this produces.
 
 - **Facts.** `weekSheet(monday)` in `daily-horoscope-engine.js`: Monday 00:00 UTC to the next Monday. Headline
   events only (lunar quarters, planets changing sign, stations, eclipses) plus an always-present backdrop: the
@@ -101,13 +119,14 @@ Mailchimp; piece 3 reads the file this produces.
   `{week, generated, model, overview, signs: {aries: ...}, subjects: [3], preview, proof: {model, checked,
   blocks: {<key>: {verdict, reason, edited, sha}}}, originals, rejected}`. Keys are the lowercase signs,
   `overview` and `subjects`. **A block is fit to send only when its verdict is `pass` and its `sha` equals the
-  sha256 of the block's current text** (for `subjects`: of `JSON.stringify({subjects, preview})`). Piece 3 must
-  treat anything else as missing: a missing sign gets the overview only, a missing overview means no issue is
-  drafted, missing subjects mean a plain dated subject.
+  sha256 of the block's current text** (for `subjects`: of `JSON.stringify({subjects, preview})`). The builder
+  treats anything else as missing: a missing sign or overview means no issue, missing subjects mean a plain
+  dated subject.
 - **Schedule.** Task `Ishtar-Weekly-Prose`, Sundays 04:30 local, after the nightly daily run. `wscript.exe`
   runs `C:\Users\glenn\Scripts\weekly-prose-hidden.vbs`, which runs `weekly-prose.ps1` hidden: check
-  `V:`, write, proofread. It no longer touches the local AI server. Log:
-  `C:\Users\glenn\Scripts\weekly-prose.log`. The task's result is the proofreader's exit code.
+  `V:`, write, proofread, build, copy to the VPS, make the MailPoet draft. It no longer touches the local AI server. Log:
+  `C:\Users\glenn\Scripts\weekly-prose.log`. Result 0 means the draft exists and
+  the test copy was accepted; anything else means it stopped, and the log says where.
 - **Repairing a weak week by hand.** Run the writer (it fills only the gaps, including blocks the proofreader
   rejected), then the
   proofreader (it judges only text it has not judged). Read `rejected` first: the reason names the sentence.
@@ -129,88 +148,7 @@ Mailchimp; piece 3 reads the file this produces.
   every check while wrong in 24 readings; read the probe file before loosening one.
 - **What the reader should be told** (piece 3): one model writes the newsletter and a second proofreads it.
 
-## Building and drafting an issue (piece 3, 2026-09-18)
-
-Spec: `docs/superpowers/specs/2026-09-18-newsletter-issue-and-campaign-design.md`. One campaign goes to the whole
-audience; it carries every sign's section inside Mailchimp's `*|IF:SIGN=aries|* … *|ELSEIF:…|* … *|ELSE:|* … *|END:IF|*`
-chain, so each reader sees their own, and a reader with no sign sees an invitation to choose one.
-
-**Sending is suspended since 2026-09-27.** Mailchimp's abuse review disabled `Ishtar Insights 2026-09-28` after
-the send call had returned success. Its Acceptable Use Policy prohibits "content promising to solve personal issues
-based on astrological signs or predictions" and allows only educational astrology content. The job still logged
-`SENT … rc=0`, because the review runs after the API accepts the send, so a 0 from this job does not prove delivery.
-Mailchimp warned that repeat violations can suspend the account, so `weekly-prose.ps1` no longer passes `--send`.
-The Sunday job still builds and drafts. Do not send a per-sign weekly reading through Mailchimp again.
-
-**Signup is closed since 2026-12-21 (Glenn's decision), because nothing is being sent.** The fields on `/charts/`,
-`/eastern/` and `/numerology/` sit in `<div hidden data-newsletter-closed>`, and the account page shows its
-newsletter card only to someone already subscribed, so they can leave. The API and existing signups are unchanged.
-To reopen: remove the three wrappers, remove the `.hidden` line in `account.js` `render` and the `hidden` on the card
-in `account/index.html`, rekey `account.js`, and delete the "signup is closed" test in `tests/pages.test.cjs`.
-
-**Sending was unattended from 2026-09-21 to 2026-09-27 (Glenn's decision).** The original design said "nothing in this repo can
-send or schedule a campaign; Glenn sends, in Mailchimp", and the spec above still reads that way. It is no longer
-true: `draft_campaign --send` sends to the whole audience, and the Sunday job passes it. Mailchimp's own
-scheduling is still unused (it is a paid feature); the send is a direct API call at the end of the chain.
-
-The automatic chain, every Sunday from `Ishtar-Weekly-Prose`, is steps 2 and 3 below with no step 1 and no
-step 4. The manual routine is what you run when a week fails and you are repairing it by hand:
-
-1. `node tools/review_weekly_prose.cjs` lists any correction the proofreader offered and the guards refused, as a
-   word-level before and after. Decide each: `--accept <key>` or `--reject <key>` (a key is a lowercase sign,
-   `overview` or `subjects`). An accepted text must still pass the block's validator (exit 7 if not); the writer's
-   text is kept under `originals`.
-2. `node tools/build_newsletter.cjs [--week YYYY-MM-DD] [--subject 1|2|3] [--allow-missing] [--push]` writes
-   `output/newsletter/<monday>/issue.html` (the campaign), `issue.json` (title, subject, preview, size, which
-   signs are in, the HTML's sha256) and `preview.html`. Open the preview: it shows every reader's version at
-   desktop and phone width, with the fallback fonts Gmail uses or the web fonts Apple Mail uses. Exit codes:
-   0 built; 1 no file, not a Monday, or the file is for another week; 4 the overview is not fit to send (no
-   issue); 5 a sign is not fit to send (repair the week, or pass `--allow-missing` and that sign's readers get
-   a short "no reading this week" panel, never the invitation); 6 the HTML is over 90 KB (Gmail clips at about
-   102 KB; a normal issue is about 40 KB). A block is fit only with a current `pass` whose `sha` matches its
-   text. `--push` copies the two files to `/var/lib/ishtar-app/newsletter/<monday>/` on the VPS.
-3. On the VPS, with the environment loaded as the `sync_mailchimp` cron line does:
-   `manage.py draft_campaign <monday> [--test you@example.com] [--replace] [--send]`. From this box, the
-   wrapper `ssh vps ishtar-draft-campaign <monday> --send` does the same with no quoting (installed to
-   `/usr/local/bin` by `deploy-app.sh`, written whole on every deploy). It checks the pushed HTML against
-   the manifest's sha256 before it calls Mailchimp; creates the draft titled `Ishtar Insights <monday>`, or
-   updates it with `--replace` (a campaign already sent is never touched); prints every problem in Mailchimp's
-   send checklist; prints the audience size against the free plan; with `--test` sends one test. If Mailchimp
-   rejects something it prints Mailchimp's own words; if that happens after the draft was created, run again
-   with `--replace`.
-4. In Mailchimp, preview the draft **with live merge data** as a real subscriber of each sign you care about,
-   then send. (Only when you are repairing a week by hand; the Sunday job's `--send` does this itself.)
-
-**The unattended send and what stops it.** `--send` sends only when all three hold, and raises otherwise,
-leaving the draft in place for you: Mailchimp's own `send-checklist` reports ready; `signs_missing` in the
-manifest is empty; and the audience would not take the month past the free plan's 500 sends (a hard refusal,
-not the warning the non-sending path prints). A campaign already `sent` is never touched — `existing()` refuses
-anything not in `save` status, so a re-run cannot send twice. The Sunday job stops before the send on any
-non-zero code, so a weak week (proofreader 3) or an unfit sign (builder 5) means **no issue that week at all**
-rather than a degraded one; `--allow-missing` is never passed automatically. The task's Last Result is the
-health signal: 0 means the week's newsletter went out, anything else means it did not and
-`C:\Users\glenn\Scripts\weekly-prose.log` says at which step.
-
-**What this makes optional.** `review_weekly_prose.cjs` no longer gates anything. A correction the proofreader offers that
-the guards refused is still only applied when you accept it, so the unattended issue always carries the writer's
-own text; the builder warns about a waiting decision and builds anyway. Decide corrections when you want the
-edit, not because the send is waiting on you.
-
-What a test send can and cannot show: Mailchimp does not fill merge fields in a test, so **every test shows the
-no-sign version**, whoever receives it. A test proves layout, images, dark mode and delivery. The sign branches
-are proved by the in-app preview with live merge data, and by the send itself. Each test also costs one of the
-month's sends (12 tests per campaign and 24 a day on the free plan).
-
-Before a real send, check in Mailchimp that every member who chose a sign has `SIGN` filled in: a blank `SIGN`
-shows the "Tell us your sign" invitation. Members the site synced always have it (the push skips Mailchimp's
-merge validation for exactly this reason); a member added by hand in Mailchimp will not.
-
-The free plan is 250 contacts and **500 sends a month**. A weekly issue is about 4.35 sends per subscriber per
-month, so the free plan carries this newsletter to about **115 subscribers**; `draft_campaign` warns from 100.
-
-The untrusted-text rule: everything the writer produces is escaped for HTML **and** for Mailchimp's template language
-(`|` becomes `&#124;` in the email and is removed from the plain-text subject and preview), because a reading
-containing `*|END:IF|*` would otherwise close the chain and show every reader every sign.
+## Pictures
 
 Images live under `assets/newsletter/` on the site and the email hot-links them: `masthead.jpg`,
 `moon-arc.jpg`, `signs/<sign>.jpg` (1200×520, shown at 600×260) and `glyphs/<sign>.png`. They are JPG and PNG
@@ -235,15 +173,8 @@ No export was generated during setup. This is not an automated backup service.
 
 ## Checks
 
-`cd server/ishtar && .venv/Scripts/python.exe manage.py test newsletter` (the contract tests now live in
-`server/ishtar/newsletter/tests`; `tests/test_newsletter.py` covers only the retired stdlib service).
-
-Live API checks: signup and duplicate both 200, decline rejected 400, foreign Origin 403,
-unsubscribe 200. Synthetic fixture addresses removed after testing. Browser verified unchecked
-consent and invalid optional email not blocking birth readings. Full browser signup test was
-blocked by unrelated Chrome extension UI; API path was verified directly instead.
-
-Deploy helper assumes the source and unit are staged at `/tmp/ishtar-newsletter.py` and
-`/tmp/ishtar-newsletter.service`; run `server/deploy-newsletter.sh` on VPS. Public runtime files
-are newsletter.js, newsletter-privacy.html, unsubscribe.html and unsubscribe.js, plus updated
-index.html/styles.css/cookie-policy.html. Keep server/ outside the public release.
+- `node --test tests/*.test.cjs` covers the builder, the pages and the add-on (it runs `tests/mailpoet-addon.php` when
+  PHP is installed).
+- `cd server/ishtar && .venv/Scripts/python.exe manage.py test newsletter` covers signup, sign change, leaving and the
+  sync.
+- Older signup service on port 8137: retired 2026-09-10, kept only for rollback (`docs/deployment.md`).
