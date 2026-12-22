@@ -1,5 +1,31 @@
 # VPS deployment
 
+## 2026-12-21 MailPoet replaces Mailchimp, link still off
+
+Deployed `051acd9` at Glenn's request ("Install it"; "Merge and publish"). Three parts, in this order:
+
+1. **News site** `https://news.ishtarinsights.com`: WordPress 7.2 with MailPoet 5.48.0, built by
+   `server/mailpoet/install.sh`. How it works and how to run it: `docs/NEWSLETTER.md`.
+2. **Account service**: `/api/newsletter/sign` added, an unknown unsubscribe link now answers 400, `sync_mailpoet`
+   replaces `sync_mailchimp`. No migration. `MAILPOET_SECRET` is **not set**, so nothing is passed to MailPoet. The three
+   `MAILCHIMP_*` lines are still in `/etc/ishtar-app.env`; no code reads them.
+3. **Static files**: `unsubscribe.html` is now "Your newsletter" (change sign or leave); consent version
+   `2026-12-21-v3`; privacy wording. Signup stays closed.
+
+**Release.** `/opt/tarot-game/releases/20261221-mailpoet-051acd9`, a `cp -al` copy of
+`20261221-longer-readings-d9a3753` with 8 files replaced. Rollback, static files first:
+`ln -sfn /opt/tarot-game/releases/20261221-longer-readings-d9a3753 /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`,
+then the service: `rsync -a --delete /opt/ishtar-app/before-mailpoet-26d2b40/app/ /opt/ishtar-app/app/ && systemctl restart ishtar-app`
+and `rm /etc/cron.d/ishtar-app-mailpoet`. Do not put the old Mailchimp cron file back.
+
+**Cache keys.** `newsletter.js?v=5`, `unsubscribe.js?v=4`.
+
+**Validation.** Node suite 799 of 799, Django 102 of 102. All 8 served files match the commit; the previous release was
+confirmed untouched; the subscriber count did not change. On the live site an old link gets a clear message for both
+changing the sign and leaving. News site: self-check passes for all 13 versions, a failed MailPoet update rolls back, a
+missing add-on stops sending, every other site on the server answers as before. **Not checked:** real delivery, and a
+sign change by a real reader; both belong to the live test after MailPoet approves the account.
+
 ## 2026-12-21 Google Search Console
 
 Deployed `58bc6a8` at Glenn's request ("Set up Google Search Console next"). One file added; no page changed.
