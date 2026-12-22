@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) exit;
 
 const ISHTAR_SIGNS = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
 const ISHTAR_SETTINGS_PAGE = 'https://ishtarinsights.com/unsubscribe.html';
+const ISHTAR_SENDER = ['name' => 'Ishtar Insights', 'address' => 'newsletter@ishtarinsights.com'];
 const ISHTAR_LIST = 'Ishtar Insights';
 const ISHTAR_ISSUES = '/var/lib/ishtar-news/issues';
 // wp-config.php holds ISHTAR_SECRET, ISHTAR_ADDRESS, ISHTAR_TEST_EMAIL and ISHTAR_TEST_SIGN.
@@ -348,7 +349,12 @@ function ishtar_mailpoet(string $class) {
 
 /** Saves the draft and the pieces it is filled from. */
 function ishtar_save_draft(array $issue, string $address, ?int $id) {
+  // MailPoet's setup wizard replaces the sender's name with the WordPress username. Test copies and confirmations use these.
+  $settings = ishtar_mailpoet('Settings\SettingsController');
+  foreach (['sender', 'reply_to'] as $key) $settings->set($key, ISHTAR_SENDER);
   $data = ['type' => 'standard', 'subject' => $issue['subject'], 'preheader' => $issue['preview'],
+    'sender_name' => ISHTAR_SENDER['name'], 'sender_address' => ISHTAR_SENDER['address'],
+    'reply_to_name' => ISHTAR_SENDER['name'], 'reply_to_address' => ISHTAR_SENDER['address'],
     'body' => json_encode(ishtar_draft_body($issue['week'], $address)),
     'segments' => [['id' => ishtar_list_id(\MailPoet\API\API::MP('v1'))]]];
   $newsletter = ishtar_mailpoet('Newsletter\NewsletterSaveController')->save($id ? $data + ['id' => $id] : $data);
@@ -378,6 +384,12 @@ function ishtar_test_options(): array {
   return ['unsubscribe_url' => home_url(), 'meta' => (new \MailPoet\Mailer\MetaInfo())->getPreviewMetaInfo()];
 }
 
+/** The test addresses, separated by commas in wp-config.php; none at all if any of them is malformed. */
+function ishtar_test_addresses(string $value): array {
+  $list = array_map('trim', explode(',', $value));
+  return count(array_filter($list, 'is_email')) === count($list) ? $list : [];
+}
+
 /** MailPoet's own unsubscribe link, not only the word. */
 function ishtar_has_way_out(string $body): bool {
   return (bool) preg_match('/mailpoet_router\S*action=(confirm_)?unsubscribe/', $body);
@@ -392,9 +404,8 @@ class Ishtar_Command {
     foreach (['sign' => 'Sign', 'settings' => 'Private link'] as $name => $label) {
       if (!in_array($name, $have, true)) $api->addSubscriberField(['name' => $name, 'type' => 'text', 'params' => ['label' => $label]]);
     }
-    $sender = ['name' => 'Ishtar Insights', 'address' => 'newsletter@ishtarinsights.com'];
     $settings = ishtar_mailpoet('Settings\SettingsController');
-    foreach (['sender' => $sender, 'reply_to' => $sender, 'signup_confirmation.enabled' => '1', 'tracking.level' => 'basic',
+    foreach (['sender' => ISHTAR_SENDER, 'reply_to' => ISHTAR_SENDER, 'signup_confirmation.enabled' => '1', 'tracking.level' => 'basic',
       'mss_super_sending.enabled' => '', 'cron_trigger.method' => 'Linux Cron', 'analytics.enabled' => '',
       'collect_subscriber_timezones.enabled' => ''] as $key => $value) {
       $settings->set($key, $value);
@@ -414,14 +425,14 @@ class Ishtar_Command {
    * : Overwrite this week's draft if there is one.
    *
    * [--test]
-   * : Send one copy to the test address.
+   * : Send one copy to each test address.
    */
   public function draft($args, $flags) {
     try {
       [$week] = $args;
       $address = defined('ISHTAR_ADDRESS') ? ISHTAR_ADDRESS : '';
       $issue = ishtar_validate_issue(ISHTAR_ISSUES . "/$week", $week, $address);
-      if (!empty($flags['test']) && (!defined('ISHTAR_TEST_EMAIL') || !is_email(ISHTAR_TEST_EMAIL))) throw new RuntimeException('No test address is set (ISHTAR_TEST_EMAIL in wp-config.php).');
+      if (!empty($flags['test']) && !ishtar_test_addresses(defined('ISHTAR_TEST_EMAIL') ? ISHTAR_TEST_EMAIL : '')) throw new RuntimeException('No test address is set (ISHTAR_TEST_EMAIL in wp-config.php).');
       $stored = get_option("ishtar_issue_$week");
       $old = $stored ? ishtar_mailpoet('Newsletter\NewslettersRepository')->findOneById($stored['newsletter_id']) : null;
       $newsletter = ishtar_save_draft($issue, $address, ishtar_draft_to_replace($old, !empty($flags['replace'])));
@@ -446,6 +457,14 @@ class Ishtar_Command {
       ishtar_test_options();
       ishtar_mailpoet('Mailer\MailerFactory');
       $newsletter = ishtar_save_draft($issue, 'Self-check address', null);
+      // A replaced draft keeps whatever sender it had, so the check replaces one with the wrong name.
+      $newsletter->setSenderName('Somebody');
+      ishtar_mailpoet('Newsletter\NewslettersRepository')->flush();
+      $newsletter = ishtar_save_draft($issue, 'Self-check address', (int) $newsletter->getId());
+      $sender = ishtar_mailpoet('Settings\SettingsController')->get('sender');
+      foreach (["MailPoet's settings" => [$sender['name'] ?? '', $sender['address'] ?? ''], 'the draft' => [$newsletter->getSenderName(), $newsletter->getSenderAddress()]] as $where => $from) {
+        if ($from !== array_values(ISHTAR_SENDER)) throw new RuntimeException("the sender in $where is not \"" . ISHTAR_SENDER['name'] . '".');
+      }
       foreach ([...ISHTAR_SIGNS, ''] as $sign) {
         $link = ISHTAR_SETTINGS_PAGE . '#' . str_repeat('x', 43);
         foreach (ishtar_as_sent($newsletter, ['sign' => $sign, 'settings' => $link]) as $half => $body) {
@@ -471,9 +490,13 @@ class Ishtar_Command {
     $sign = defined('ISHTAR_TEST_SIGN') && in_array(ISHTAR_TEST_SIGN, ISHTAR_SIGNS, true) ? ISHTAR_TEST_SIGN : '';
     $email = ['id' => $newsletter->getId(), 'subject' => 'Test: ' . $newsletter->getSubject(),
       'body' => ishtar_as_sent($newsletter, ['sign' => $sign, 'settings' => ISHTAR_SETTINGS_PAGE])];
-    $result = ishtar_mailpoet('Mailer\MailerFactory')->getDefaultMailer()->send($email, ISHTAR_TEST_EMAIL, ishtar_test_options());
-    if (empty($result['response'])) throw new RuntimeException('The draft is saved, but the test copy was refused: ' . (isset($result['error']) ? $result['error']->getMessage() : 'no reason given'));
-    WP_CLI::log('test copy accepted' . ($sign ? " ($sign)" : ' (no sign)'));
+    $refused = [];
+    foreach (ishtar_test_addresses(ISHTAR_TEST_EMAIL) as $i => $to) {
+      $result = ishtar_mailpoet('Mailer\MailerFactory')->getDefaultMailer()->send($email, $to, ishtar_test_options());
+      if (empty($result['response'])) $refused[] = 'copy ' . ($i + 1) . ': ' . (isset($result['error']) ? $result['error']->getMessage() : 'no reason given');
+      else WP_CLI::log('test copy ' . ($i + 1) . ' accepted' . ($sign ? " ($sign)" : ' (no sign)'));
+    }
+    if ($refused) throw new RuntimeException('The draft is saved, but a test copy was refused. ' . implode(' ', $refused));
   }
 
   /** An error message with any address taken out: this output is logged. */

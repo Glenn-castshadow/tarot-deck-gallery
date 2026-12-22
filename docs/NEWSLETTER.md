@@ -11,7 +11,7 @@ rules do not allow this kind of content. Design: `docs/superpowers/specs/2026-12
 
 1. Sunday 04:30: `Ishtar-Weekly-Prose` writes, proofreads, builds, copies the issue to
    `/var/lib/ishtar-news/issues/<monday>/` and runs `ishtar-newsletter-draft <monday>`, which makes or replaces
-   the draft `Ishtar Insights <monday>` and sends one test copy to Glenn.
+   the draft `Ishtar Insights <monday>` and sends a test copy to each test address.
 2. Glenn reads the test copy, opens the draft at `https://news.ishtarinsights.com/wp-admin`, and presses Send.
 
 By hand, for a week that failed (the log says where):
@@ -67,8 +67,11 @@ Three lines in `/etc/ishtar-app.env` (then `systemctl restart ishtar-app`):
 - User, database and PHP pool of its own: `ishtar-news`, `ishtar_news`. Files `/var/www/news.ishtarinsights.com`,
   issues `/var/lib/ishtar-news/issues`, errors `/var/log/ishtar-news.err`, nightly dump at 03:35 to
   `/var/backups/ishtar-news` (14 kept). These hold addresses: never copy them into Git, Honcho or a log.
-- `wp-config.php` holds `ISHTAR_ADDRESS` (the mailing address the law requires in each email), `ISHTAR_TEST_EMAIL`,
-  `ISHTAR_TEST_SIGN` and `ISHTAR_SECRET`.
+- `wp-config.php` holds `ISHTAR_ADDRESS` (the mailing address the law requires in each email), `ISHTAR_TEST_EMAIL`
+  (one address, or several separated by commas), `ISHTAR_TEST_SIGN` and `ISHTAR_SECRET`. MailPoet approved the
+  account on 2026-12-21.
+- MailPoet's setup wizard replaces the sender's name with the WordPress username. Every draft sets it back to
+  `ISHTAR_SENDER`, and the self-check fails if it is wrong.
 - Glenn's password: `ssh -t vps ishtar-news-password`. It is not shown or stored.
 - **MailPoet never updates itself**, because the add-on uses two of its internal parts. `ssh vps
   ishtar-news-update-mailpoet <version>` updates it, runs the self-check, and puts the old version and database back

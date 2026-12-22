@@ -224,6 +224,11 @@ eval('namespace MailPoet\DI; class ContainerWrapper { static function getInstanc
 eval('namespace MailPoet\Mailer; class MetaInfo { function getPreviewMetaInfo() { return ["email_type" => "preview"]; } }');
 check(ishtar_test_options()['meta'] === ['email_type' => 'preview'], 'the test copy can be described to the sending service');
 
+// Who gets the test copy.
+check(ishtar_test_addresses('a@example.test') === ['a@example.test'], 'one test address');
+check(ishtar_test_addresses('a@example.test, b@example.test') === ['a@example.test', 'b@example.test'], 'two test addresses');
+foreach (['', 'nonsense', 'a@example.test, nonsense', 'a@example.test,'] as $wrong) check(ishtar_test_addresses($wrong) === [], "no test copy at all for: $wrong");
+
 check(ishtar_has_way_out('<a href="https://n.test/?mailpoet_router&amp;endpoint=subscription&amp;action=confirm_unsubscribe&amp;data=x">Unsubscribe</a>'), 'a working unsubscribe link');
 check(ishtar_has_way_out('Unsubscribe https://n.test/?mailpoet_router&endpoint=subscription&action=unsubscribe&data=x'), 'and in the plain half');
 check(!ishtar_has_way_out('<a href="">Unsubscribe</a>') && !ishtar_has_way_out('Unsubscribe'), 'the word alone is not a way out');
