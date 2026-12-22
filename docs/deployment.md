@@ -1,5 +1,27 @@
 # VPS deployment
 
+## 2026-12-21 MailPoet link on, newsletter signup open
+
+Deployed `36411ce` at Glenn's request ("add the names that were in the mailchimp list to mailpoet"; "turn back on the
+newsletter signup"; "Confirmed, do both").
+
+- `/etc/ishtar-app.env` has `MAILPOET_URL`, `MAILPOET_ONLY="everyone"` and `MAILPOET_SECRET`. The file from before is
+  `/etc/ishtar-app.env.before-mailpoet`. To turn the link off, empty `MAILPOET_SECRET` and restart `ishtar-app`.
+- The Mailchimp audience held the same 5 people as the site's own table. Two were added first and confirmed; the other
+  three never confirmed Mailchimp's email and were each sent one MailPoet confirmation email.
+- Signup form back on `/charts/`, `/eastern/` and `/numerology/`; newsletter card back on the account page.
+
+**Release.** `/opt/tarot-game/releases/20261221-signup-open-36411ce`, a `cp -al` copy of `20261221-mailpoet-051acd9` with
+5 files replaced. Rollback (hides signup again):
+`ln -sfn /opt/tarot-game/releases/20261221-mailpoet-051acd9 /opt/tarot-game/current.new && mv -Tf /opt/tarot-game/current.new /opt/tarot-game/current`.
+
+**Cache keys.** `account.js?v=newsletter-open-1` on `/account/`.
+
+**Validation.** Node suite 799 of 799. All 5 served files match the commit; the previous release was confirmed untouched.
+A throwaway address signed up through the live form at phone size, was confirmed from its email, and left through the
+site's unsubscribe interface; MailPoet followed each step. Not checked: a send to the whole list, unsubscribing from a real issue, and
+the account page's newsletter switch while signed in.
+
 ## 2026-12-21 MailPoet replaces Mailchimp, link still off
 
 Deployed `051acd9` at Glenn's request ("Install it"; "Merge and publish"). Three parts, in this order:
