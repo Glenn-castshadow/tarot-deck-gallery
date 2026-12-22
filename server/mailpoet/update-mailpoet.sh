@@ -3,7 +3,8 @@
 # version and database back if it fails. MailPoet never updates itself, because the add-on uses two of
 # its internal parts. Sending is held and the site says "maintenance" while this runs, so nobody can
 # unsubscribe into a database that is about to be put back.
-set -euo pipefail
+# -E: a failure inside wpc() must reach the restore trap too.
+set -Eeuo pipefail
 umask 077
 [[ "${1:-}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo 'usage: ishtar-news-update-mailpoet <version>'; exit 2; }
 WEB=/var/www/news.ishtarinsights.com
