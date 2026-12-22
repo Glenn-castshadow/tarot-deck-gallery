@@ -67,8 +67,6 @@
     if (!panel) return;
     $('#account-email').textContent = state.email;
     $('#account-newsletter').checked = state.newsletter;
-    // Signup is closed while sending is suspended (docs/NEWSLETTER.md); a subscriber can still leave.
-    $('#account-newsletter').closest('.account-card').hidden = !state.newsletter;
     $('#account-save-birth').checked = state.saveBirthDetails;
     $('#account-save-profile').hidden = !state.saveBirthDetails;
     $('#account-sync').textContent = syncMessage;

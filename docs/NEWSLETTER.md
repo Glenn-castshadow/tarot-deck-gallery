@@ -85,11 +85,8 @@ Three lines in `/etc/ishtar-app.env` (then `systemctl restart ishtar-app`):
 Mail to `newsletter@ishtarinsights.com` is forwarded by ImprovMX to Glenn; the domain's mail records are in the
 Bluehost portal under Domains, Advanced DNS.
 
-**Signup is closed since 2026-12-21 (Glenn's decision), because nothing is being sent.** The fields on `/charts/`,
-`/eastern/` and `/numerology/` sit in `<div hidden data-newsletter-closed>`, and the account page shows its
-newsletter card only to someone already subscribed, so they can leave. The API and existing signups are unchanged.
-To reopen: remove the three wrappers, remove the `.hidden` line in `account.js` `render` and the `hidden` on the card
-in `account/index.html`, rekey `account.js`, and delete the "signup is closed" test in `tests/pages.test.cjs`.
+Signup is on `/charts/`, `/eastern/` and `/numerology/`, and on the account page. It was hidden for part of
+2026-12-21, while nothing was being sent; commit `e702d1a` shows how to hide it again.
 
 ## Weekly reading (piece 2, 2026-09-18)
 
